@@ -1,0 +1,63 @@
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Signup</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/3.5.0/remixicon.css"
+      crossorigin=""
+    />
+
+    <link rel="stylesheet" href="./css/auth.css" />
+  </head>
+  <body>
+    <div class="login">
+      <form onsubmit="handleSignup(event)" action="" class="login__form">
+        <h1 class="login__title">Signup</h1>
+
+        <div class="login__inputs">
+          <div class="login__box">
+            <input
+              type="text"
+              placeholder="Name"
+              required
+              class="login__input"
+              name="name"
+            />
+            <i class="ri-user-line"></i>
+          </div>
+          <div class="login__box">
+            <input
+              type="email"
+              placeholder="Email ID"
+              required
+              class="login__input"
+              name="email"
+            />
+            <i class="ri-mail-fill"></i>
+          </div>
+
+          <div class="login__box">
+            <input
+              type="password"
+              placeholder="Password"
+              required
+              class="login__input"
+              name="password"
+            />
+            <i class="ri-lock-2-fill"></i>
+          </div>
+        </div>
+
+        <button type="submit" class="login__button">Signup</button>
+
+        <div class="login__register">
+          Already have an account? <a href="/">Login</a>
+        </div>
+      </form>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="./js/authentication.js"></script>
+  </body>
+</html>
