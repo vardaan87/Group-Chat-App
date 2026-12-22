@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A friendly space to catch up with your group."
+    />
+    <title>Group Chat — The Sunday Club</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/3.5.0/remixicon.css"
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./css/chat.css" />
+  </head>
+  <body>
+    <main class="chat-app">
+      <aside class="sidebar" aria-label="Chats">
+        <div class="sidebar__top">
+          <a class="brand" href="/" aria-label="Group Chat home">
+            <span class="brand__icon"><i class="ri-chat-smile-3-fill"></i></span>
+            <span>little<span class="brand__accent">talk</span></span>
+          </a>
+          <button class="icon-button sidebar__compose" aria-label="New chat" type="button">
+            <i class="ri-edit-2-line"></i>
+          </button>
+        </div>
+
+        <label class="search">
+          <i class="ri-search-line" aria-hidden="true"></i>
+          <input type="search" placeholder="Search conversations" aria-label="Search conversations" />
+          <kbd>⌘ K</kbd>
+        </label>
+
+        <div class="sidebar__section">
+          <div class="section-heading">
+            <span>MESSAGES</span>
+            <button type="button" class="text-button">See all</button>
+          </div>
+          <nav class="chat-list" aria-label="Conversation list">
+            <a class="chat-preview chat-preview--active" href="#conversation" aria-current="page">
+              <span class="avatar avatar--group avatar--peach">
+                <i class="ri-group-line" aria-hidden="true"></i>
+                <span class="presence presence--online"></span>
+              </span>
+              <span class="chat-preview__copy">
+                <span class="chat-preview__line"><strong>The Sunday Club</strong><time>now</time></span>
+                <span class="chat-preview__line chat-preview__message">Maya: this is so good ✨</span>
+              </span>
+            </a>
+            <a class="chat-preview" href="#conversation">
+              <span class="avatar avatar--lilac">JD<span class="presence presence--online"></span></span>
+              <span class="chat-preview__copy">
+                <span class="chat-preview__line"><strong>Jamie Davis</strong><time>9:42</time></span>
+                <span class="chat-preview__line chat-preview__message">You: See you there!</span>
+              </span>
+            </a>
+            <a class="chat-preview" href="#conversation">
+              <span class="avatar avatar--mint">WK<span class="presence"></span></span>
+              <span class="chat-preview__copy">
+                <span class="chat-preview__line"><strong>Weekend plans</strong><time>Yesterday</time></span>
+                <span class="chat-preview__line chat-preview__message">Alex sent a photo</span>
+              </span>
+            </a>
+            <a class="chat-preview" href="#conversation">
+              <span class="avatar avatar--blue">AR<span class="presence"></span></span>
+              <span class="chat-preview__copy">
+                <span class="chat-preview__line"><strong>Alex Rivera</strong><time>Tue</time></span>
+                <span class="chat-preview__line chat-preview__message">Thanks for the playlist!</span>
+              </span>
+            </a>
+            <a class="chat-preview" href="#conversation">
+              <span class="avatar avatar--yellow">BC<span class="presence"></span></span>
+              <span class="chat-preview__copy">
+                <span class="chat-preview__line"><strong>Book club 📚</strong><time>Mon</time></span>
+                <span class="chat-preview__line chat-preview__message">Nina: chapter 4 got me</span>
+              </span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="sidebar__bottom">
+          <div class="profile">
+            <span class="avatar avatar--profile">S</span>
+            <span class="profile__copy"><strong>Sam Morgan</strong><span>Available</span></span>
+            <button class="icon-button" type="button" aria-label="Profile settings"><i class="ri-more-2-fill"></i></button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="conversation" id="conversation" aria-label="The Sunday Club conversation">
+        <header class="conversation__header">
+          <div class="conversation__identity">
+            <span class="avatar avatar--group avatar--peach avatar--header"><i class="ri-group-line" aria-hidden="true"></i></span>
+            <div>
+              <h1>The Sunday Club <span class="verified" aria-label="Verified group"><i class="ri-checkbox-circle-fill"></i></span></h1>
+              <p><span class="online-dot"></span> 8 members <span class="header-divider">·</span> 4 online</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="icon-button" type="button" aria-label="Start a voice call"><i class="ri-phone-line"></i></button>
+            <button class="icon-button" type="button" aria-label="Search in conversation"><i class="ri-search-line"></i></button>
+            <span class="header-separator"></span>
+            <button class="icon-button" type="button" aria-label="More conversation options"><i class="ri-more-2-fill"></i></button>
+          </div>
+        </header>
+
+        <div class="message-area" id="message-area" aria-live="polite">
+          <div class="conversation-intro">
+            <span class="avatar avatar--group avatar--peach avatar--intro"><i class="ri-group-line" aria-hidden="true"></i></span>
+            <h2>Good things happen here.</h2>
+            <p>A little corner of the internet for your favorite people.</p>
+            <span class="member-stack" aria-label="Group members">
+              <span class="mini-avatar mini-avatar--lilac">J</span>
+              <span class="mini-avatar mini-avatar--mint">A</span>
+              <span class="mini-avatar mini-avatar--blue">M</span>
+              <span class="mini-avatar mini-avatar--yellow">N</span>
+              <span class="member-count">+4</span>
+            </span>
+          </div>
+
+          <div class="date-divider"><span>Sunday, June 16, 2024</span></div>
+
+          <div class="message-row">
+            <span class="avatar avatar--small avatar--lilac" aria-hidden="true">JD</span>
+            <div class="message-content">
+              <div class="message-meta"><strong>Jamie</strong><time datetime="2024-06-16T10:14">10:14 AM</time></div>
+              <div class="bubble bubble--incoming">Morning, lovely humans ☀️ Anyone up for a little adventure today?</div>
+            </div>
+          </div>
+
+          <div class="message-row">
+            <span class="avatar avatar--small avatar--mint" aria-hidden="true">AR</span>
+            <div class="message-content">
+              <div class="message-meta"><strong>Alex</strong><time datetime="2024-06-16T10:16">10:16 AM</time></div>
+              <div class="bubble bubble--incoming">The new farmers market by the river is open! I’ve been meaning to check it out.</div>
+            </div>
+          </div>
+
+          <div class="message-row message-row--outgoing">
+            <div class="message-content">
+              <div class="message-meta message-meta--outgoing"><time datetime="2024-06-16T10:18">10:18 AM</time><strong>You</strong></div>
+              <div class="bubble bubble--outgoing">That sounds lovely. Coffee and fresh flowers? I’m in 🌷</div>
+            </div>
+            <span class="avatar avatar--small avatar--profile" aria-hidden="true">S</span>
+          </div>
+
+          <div class="message-row">
+            <span class="avatar avatar--small avatar--blue" aria-hidden="true">MK</span>
+            <div class="message-content">
+              <div class="message-meta"><strong>Maya</strong><time datetime="2024-06-16T10:21">10:21 AM</time></div>
+              <div class="bubble bubble--incoming">I’ll bring my camera! Meet at the entrance around 11?</div>
+              <div class="reaction"><span>💛</span> 2</div>
+            </div>
+          </div>
+
+          <div class="typing-indicator" aria-label="Maya is typing">
+            <span class="avatar avatar--tiny avatar--blue">MK</span>
+            <span class="typing-indicator__dots"><i></i><i></i><i></i></span>
+            <span>Maya is typing</span>
+          </div>
+        </div>
+
+        <form class="composer" id="message-form">
+          <div class="composer__box">
+            <button class="icon-button composer__action" type="button" aria-label="Add attachment"><i class="ri-add-line"></i></button>
+            <textarea id="message-input" rows="1" placeholder="Write a message..." aria-label="Write a message"></textarea>
+            <button class="icon-button composer__emoji" type="button" aria-label="Add emoji"><i class="ri-emotion-happy-line"></i></button>
+            <button class="send-button" type="submit" aria-label="Send message"><i class="ri-arrow-up-line"></i></button>
+          </div>
+          <p class="composer__hint"><kbd>Enter</kbd> to send <span>·</span> <kbd>Shift + Enter</kbd> for a new line</p>
+        </form>
+      </section>
+    </main>
+    <script src="./js/chat.js"></script>
+  </body>
+</html>
