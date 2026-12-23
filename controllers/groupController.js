@@ -33,6 +33,10 @@ const createGroup = async (req, res) => {
       await ChatGroupMember.bulkCreate(userIds.map((userId) => ({ groupId: group.id, userId })), { transaction });
       return group;
     });
+    const io = req.app.get("io");
+    for (const userId of userIds) {
+      io?.to(`user:${userId}`).emit("group:added", result.toJSON());
+    }
     return res.status(201).json({ success: true, data: result });
   } catch (error) {
     console.error("Unable to create group:", error);

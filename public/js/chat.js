@@ -401,6 +401,13 @@ const renderGroups = () => {
   }
 };
 
+const upsertGroup = (group) => {
+  const index = groups.findIndex((item) => item.id === group.id);
+  if (index === -1) groups.unshift(group);
+  else groups[index] = { ...groups[index], ...group };
+  renderGroups();
+};
+
 const loadGroups = async () => {
   try {
     const response = await axios.get("/api/groups", requestConfig);
@@ -910,6 +917,16 @@ const connectChatSocket = () => {
   chatSocket.on("chat:message", handleIncomingSocketMessage);
   chatSocket.on("new_message", handleIncomingSocketMessage);
   chatSocket.on("group:message", handleIncomingGroupMessage);
+  chatSocket.on("group:added", (group) => {
+    upsertGroup(group);
+    chatSocket.emit("group:join", { groupId: group.id }, (result) => {
+      if (!result?.success) {
+        loadGroups();
+        return;
+      }
+      if (activeGroupId === group.id) loadMessages();
+    });
+  });
 
   chatSocket.on("connect_error", (error) => {
     console.error("Socket.IO connection failed:", error);
@@ -1166,8 +1183,7 @@ groupCreateForm.addEventListener("submit", async (event) => {
   }
   try {
     const response = await axios.post("/api/groups", { name: groupNameInput.value.trim(), memberIds }, requestConfig);
-    groups.push(response.data.data);
-    renderGroups();
+    upsertGroup(response.data.data);
     newChatDialog.close();
     groupCreateForm.reset();
     groupCreateForm.hidden = true;
