@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="./css/chat.css" />
   </head>
   <body>
-    <main class="chat-app">
+    <main class="chat-app chat-app--no-selection">
       <aside class="sidebar" aria-label="Chats">
         <div class="sidebar__top">
           <a class="brand" href="/" aria-label="Group Chat home">
@@ -46,11 +46,10 @@
           </div>
           <nav class="chat-list" id="chat-list" aria-label="Conversation list">
             <a
-              class="chat-preview chat-preview--active"
+              class="chat-preview"
               id="group-chat-link"
               data-conversation-id="group"
               href="#conversation"
-              aria-current="page"
             >
               <span class="avatar avatar--group avatar--peach">
                 <i class="ri-group-line" aria-hidden="true"></i>
@@ -77,9 +76,38 @@
 
         <div class="sidebar__bottom">
           <div class="profile">
-            <span class="avatar avatar--profile">S</span>
-            <span class="profile__copy"><strong>Sam Morgan</strong><span>Available</span></span>
-            <button class="icon-button" type="button" aria-label="Profile settings"><i class="ri-more-2-fill"></i></button>
+            <div class="profile-summary">
+              <span class="avatar avatar--profile" id="sidebar-avatar">?</span>
+              <span class="profile__copy">
+                <strong id="sidebar-name">Loading profile...</strong>
+                <span>Account</span>
+              </span>
+            </div>
+            <button
+              class="icon-button profile-menu-trigger"
+              id="profile-menu-trigger"
+              type="button"
+              aria-label="Open profile menu"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="profile-menu"
+            >
+              <i class="ri-more-2-fill"></i>
+            </button>
+            <div class="profile-menu" id="profile-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-profile-action="profile">
+                <i class="ri-user-line" aria-hidden="true"></i>
+                <span>Profile</span>
+              </button>
+              <button type="button" role="menuitem" data-profile-action="settings">
+                <i class="ri-settings-3-line" aria-hidden="true"></i>
+                <span>Settings</span>
+              </button>
+              <button type="button" role="menuitem" data-profile-action="logout">
+                <i class="ri-logout-box-r-line" aria-hidden="true"></i>
+                <span>Log out</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -119,7 +147,12 @@
         </div>
       </dialog>
 
-      <section class="conversation" id="conversation" aria-label="The Sunday Club conversation">
+      <section
+        class="conversation"
+        id="conversation"
+        aria-label="The Sunday Club conversation"
+        hidden
+      >
         <header class="conversation__header">
           <div class="conversation__identity">
             <span
@@ -132,9 +165,31 @@
             </div>
           </div>
           <div class="header-actions">
-            <button class="icon-button" type="button" aria-label="Start a voice call"><i class="ri-phone-line"></i></button>
+            <button
+              class="icon-button mobile-chats-trigger"
+              id="mobile-chats-trigger"
+              type="button"
+              aria-label="Back to chats"
+            >
+              <i class="ri-arrow-left-line"></i>
+            </button>
+            <button
+              class="icon-button conversation-call-button"
+              type="button"
+              aria-label="Start a voice call"
+            >
+              <i class="ri-phone-line"></i>
+            </button>
             <button class="icon-button" type="button" aria-label="Search in conversation"><i class="ri-search-line"></i></button>
             <span class="header-separator"></span>
+            <button
+              class="icon-button mobile-profile-trigger"
+              id="mobile-profile-trigger"
+              type="button"
+              aria-label="Open profile"
+            >
+              <i class="ri-user-line"></i>
+            </button>
             <button class="icon-button" type="button" aria-label="More conversation options"><i class="ri-more-2-fill"></i></button>
           </div>
         </header>
@@ -167,7 +222,150 @@
           <p class="composer__hint"><kbd>Enter</kbd> to send <span>·</span> <kbd>Shift + Enter</kbd> for a new line</p>
         </form>
       </section>
+
+      <section
+        class="conversation-empty-state"
+        id="conversation-empty-state"
+        aria-label="No conversation selected"
+      >
+        <span class="conversation-empty-state__icon">
+          <i class="ri-chat-3-line" aria-hidden="true"></i>
+        </span>
+        <h1>Select a conversation</h1>
+        <p>Choose a chat to catch up on your messages.</p>
+      </section>
+
+      <section
+        class="profile-page"
+        id="profile-page"
+        aria-labelledby="profile-page-title"
+        hidden
+      >
+        <header class="profile-page__header">
+          <button
+            class="icon-button profile-page__back"
+            id="back-to-chat"
+            type="button"
+            aria-label="Back to chat"
+          >
+            <i class="ri-arrow-left-line"></i>
+          </button>
+          <div>
+            <h1 id="profile-page-title">Your profile</h1>
+            <p>Manage your account details and security.</p>
+          </div>
+        </header>
+
+        <div class="profile-page__content">
+          <form class="profile-card" id="profile-name-form">
+            <div class="profile-card__heading">
+              <h2>Display name</h2>
+              <p>This is how your name appears in chats.</p>
+            </div>
+            <label class="profile-field">
+              <span>Name</span>
+              <input
+                id="profile-name"
+                name="name"
+                type="text"
+                maxlength="60"
+                autocomplete="name"
+                required
+              />
+            </label>
+            <button class="profile-button" type="submit">Save name</button>
+            <p class="profile-status" id="name-status" role="status" aria-live="polite"></p>
+          </form>
+
+          <section class="profile-card" aria-labelledby="email-card-title">
+            <div class="profile-card__heading">
+              <h2 id="email-card-title">Email address</h2>
+              <p>Verify a new email address before it is applied to your account.</p>
+            </div>
+            <label class="profile-field">
+              <span>Current email</span>
+              <input id="profile-email" type="email" readonly />
+            </label>
+            <form id="email-request-form">
+              <label class="profile-field">
+                <span>New email</span>
+                <input
+                  id="new-email"
+                  name="newEmail"
+                  type="email"
+                  maxlength="254"
+                  autocomplete="email"
+                  required
+                />
+              </label>
+              <button class="profile-button" type="submit">
+                Send verification code
+              </button>
+            </form>
+            <form id="email-verify-form" hidden>
+              <label class="profile-field">
+                <span>6-digit code</span>
+                <input
+                  id="email-otp"
+                  name="otp"
+                  type="text"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  required
+                />
+              </label>
+              <button class="profile-button" type="submit">Verify and update email</button>
+            </form>
+            <p class="profile-status" id="email-status" role="status" aria-live="polite"></p>
+          </section>
+
+          <form class="profile-card" id="password-form">
+            <div class="profile-card__heading">
+              <h2>Change password</h2>
+              <p>Confirm your current password to set a new one.</p>
+            </div>
+            <label class="profile-field">
+              <span>Current password</span>
+              <input
+                name="currentPassword"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+            </label>
+            <label class="profile-field">
+              <span>New password</span>
+              <input
+                name="newPassword"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+            </label>
+            <label class="profile-field">
+              <span>Confirm new password</span>
+              <input
+                name="confirmPassword"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+            </label>
+            <button class="profile-button" type="submit">Update password</button>
+            <p class="profile-status" id="password-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
     </main>
+    <p
+      class="app-notice"
+      id="app-notice"
+      role="status"
+      aria-live="polite"
+      hidden
+    ></p>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="http://localhost:3000/socket.io/socket.io.js"></script>
     <script src="./js/chat.js"></script>

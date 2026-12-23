@@ -24,7 +24,31 @@ const conversationIntroDescription = document.querySelector(
   "#conversation-intro-description",
 );
 const memberStack = document.querySelector("#member-stack");
+const chatApp = document.querySelector(".chat-app");
 const conversationSection = document.querySelector("#conversation");
+const conversationEmptyState = document.querySelector(
+  "#conversation-empty-state",
+);
+const profilePage = document.querySelector("#profile-page");
+const profileMenuTrigger = document.querySelector("#profile-menu-trigger");
+const profileMenu = document.querySelector("#profile-menu");
+const mobileChatsTrigger = document.querySelector("#mobile-chats-trigger");
+const mobileProfileTrigger = document.querySelector("#mobile-profile-trigger");
+const backToChatButton = document.querySelector("#back-to-chat");
+const sidebarName = document.querySelector("#sidebar-name");
+const sidebarAvatar = document.querySelector("#sidebar-avatar");
+const profileNameForm = document.querySelector("#profile-name-form");
+const profileNameInput = document.querySelector("#profile-name");
+const profileEmailInput = document.querySelector("#profile-email");
+const newEmailInput = document.querySelector("#new-email");
+const emailRequestForm = document.querySelector("#email-request-form");
+const emailVerifyForm = document.querySelector("#email-verify-form");
+const emailOtpInput = document.querySelector("#email-otp");
+const passwordForm = document.querySelector("#password-form");
+const nameStatus = document.querySelector("#name-status");
+const emailStatus = document.querySelector("#email-status");
+const passwordStatus = document.querySelector("#password-status");
+const appNotice = document.querySelector("#app-notice");
 const conversationSearch = document.querySelector(
   '.search input[aria-label="Search conversations"]',
 );
@@ -40,14 +64,88 @@ let messages = [];
 let conversations = [];
 let availableUsers = [];
 let activeConversationId = null;
+let hasActiveConversation = false;
 const unreadConversationKeys = new Set();
 let unreadStateVersion = 0;
 let chatSocket;
 let currentUserId;
 let hasAuthenticatedChatSocket = false;
+let pendingEmail = "";
+let appNoticeTimer;
 
 const showError = (text) => {
   messageError.textContent = text;
+};
+
+const setProfileStatus = (element, text, isError = false) => {
+  element.textContent = text;
+  element.classList.toggle("profile-status--error", isError);
+};
+
+const showProfileError = (error, target, fallback) => {
+  if (error.response?.status === 401) {
+    handleError(error);
+    return;
+  }
+
+  console.error("Profile request failed:", error);
+  setProfileStatus(
+    target,
+    error.response?.data?.message || error.message || fallback,
+    true,
+  );
+};
+
+const showAppNotice = (message) => {
+  window.clearTimeout(appNoticeTimer);
+  appNotice.textContent = message;
+  appNotice.hidden = false;
+  appNoticeTimer = window.setTimeout(() => {
+    appNotice.hidden = true;
+  }, 3500);
+};
+
+const updateProfileDisplay = (profile) => {
+  sidebarName.textContent = profile.name;
+  sidebarAvatar.textContent = makeInitials(profile.name) || "?";
+  profileNameInput.value = profile.name;
+  profileEmailInput.value = profile.email;
+};
+
+const loadProfile = async () => {
+  try {
+    const response = await axios.get("/api/profile", requestConfig);
+    updateProfileDisplay(response.data.data);
+  } catch (error) {
+    showProfileError(error, nameStatus, "Unable to load your profile.");
+  }
+};
+
+const setProfileMenuOpen = (isOpen) => {
+  profileMenu.hidden = !isOpen;
+  profileMenuTrigger.setAttribute("aria-expanded", String(isOpen));
+};
+
+const openProfilePage = async () => {
+  setProfileMenuOpen(false);
+  chatApp.classList.remove("chat-app--no-selection", "chat-app--mobile-chats");
+  chatApp.classList.add("chat-app--profile-open");
+  conversationSection.hidden = true;
+  conversationEmptyState.hidden = true;
+  profilePage.hidden = false;
+  setProfileStatus(nameStatus, "");
+  setProfileStatus(emailStatus, "");
+  setProfileStatus(passwordStatus, "");
+  await loadProfile();
+  profileNameInput.focus();
+};
+
+const closeProfilePage = () => {
+  chatApp.classList.remove("chat-app--profile-open");
+  chatApp.classList.toggle("chat-app--no-selection", !hasActiveConversation);
+  profilePage.hidden = true;
+  conversationSection.hidden = !hasActiveConversation;
+  conversationEmptyState.hidden = hasActiveConversation;
 };
 
 const getUnreadKey = (conversationId) =>
@@ -393,6 +491,10 @@ const handleError = (error, target = messageError) => {
 };
 
 const loadMessages = async () => {
+  if (!hasActiveConversation) {
+    return;
+  }
+
   const requestedConversationId = activeConversationId;
   const endpoint =
     requestedConversationId === null
@@ -460,6 +562,16 @@ const markConversationRead = async (conversationId) => {
 };
 
 const openConversation = (conversation) => {
+  chatApp.classList.remove(
+    "chat-app--no-selection",
+    "chat-app--mobile-chats",
+    "chat-app--profile-open",
+  );
+  conversationEmptyState.hidden = true;
+  profilePage.hidden = true;
+  conversationSection.hidden = false;
+  hasActiveConversation = true;
+  setProfileMenuOpen(false);
   activeConversationId = conversation ? conversation.id : null;
   setUnreadIndicator(activeConversationId, false);
   groupChatLink.classList.toggle("chat-preview--active", !conversation);
@@ -632,7 +744,10 @@ const connectChatSocket = () => {
       updateLatestPreview(message);
     }
 
-    if (message.conversationId === activeConversationId) {
+    if (
+      hasActiveConversation &&
+      message.conversationId === activeConversationId
+    ) {
       mergeMessages([message]);
       if (!message.isMine) {
         markConversationRead(activeConversationId);
@@ -655,6 +770,176 @@ const connectChatSocket = () => {
     }
   });
 };
+
+mobileProfileTrigger.addEventListener("click", openProfilePage);
+mobileChatsTrigger.addEventListener("click", () => {
+  chatApp.classList.add("chat-app--mobile-chats");
+});
+profileMenuTrigger.addEventListener("click", () => {
+  setProfileMenuOpen(profileMenu.hidden);
+});
+profileMenu.addEventListener("click", (event) => {
+  const actionButton = event.target.closest("[data-profile-action]");
+  if (!actionButton) {
+    return;
+  }
+
+  const action = actionButton.dataset.profileAction;
+  setProfileMenuOpen(false);
+  if (action === "profile") {
+    openProfilePage();
+  } else if (action === "settings") {
+    showAppNotice("Settings are coming soon.");
+  } else if (action === "logout") {
+    localStorage.removeItem("token");
+    window.location.replace("/");
+  }
+});
+document.addEventListener("click", (event) => {
+  if (
+    !profileMenu.contains(event.target) &&
+    !profileMenuTrigger.contains(event.target)
+  ) {
+    setProfileMenuOpen(false);
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    setProfileMenuOpen(false);
+  }
+});
+backToChatButton.addEventListener("click", closeProfilePage);
+
+profileNameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = profileNameInput.value.trim();
+  if (!name) {
+    setProfileStatus(nameStatus, "Enter a name before saving.", true);
+    profileNameInput.focus();
+    return;
+  }
+
+  const submitButton = profileNameForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setProfileStatus(nameStatus, "");
+  try {
+    const response = await axios.patch(
+      "/api/profile/name",
+      { name },
+      requestConfig,
+    );
+    updateProfileDisplay(response.data.data);
+    setProfileStatus(nameStatus, "Your name has been updated.");
+  } catch (error) {
+    showProfileError(error, nameStatus, "Unable to update your name.");
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+newEmailInput.addEventListener("input", () => {
+  if (pendingEmail) {
+    const matchesPendingEmail =
+      newEmailInput.value.trim().toLowerCase() === pendingEmail;
+    emailVerifyForm.hidden = !matchesPendingEmail;
+    setProfileStatus(
+      emailStatus,
+      matchesPendingEmail
+        ? `A verification code was sent to ${pendingEmail}.`
+        : `A verification code is pending for ${pendingEmail}.`,
+    );
+  }
+});
+
+emailRequestForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const newEmail = newEmailInput.value.trim().toLowerCase();
+  const submitButton = emailRequestForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setProfileStatus(emailStatus, "");
+
+  try {
+    const response = await axios.post(
+      "/api/profile/email/request",
+      { newEmail },
+      requestConfig,
+    );
+    pendingEmail = newEmail;
+    emailOtpInput.value = "";
+    emailVerifyForm.hidden = false;
+    setProfileStatus(emailStatus, response.data.message);
+    emailOtpInput.focus();
+  } catch (error) {
+    showProfileError(
+      error,
+      emailStatus,
+      "Unable to send a verification code.",
+    );
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+emailVerifyForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!pendingEmail) {
+    setProfileStatus(
+      emailStatus,
+      "Request a verification code for your new email first.",
+      true,
+    );
+    return;
+  }
+
+  const submitButton = emailVerifyForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setProfileStatus(emailStatus, "");
+  try {
+    const response = await axios.post(
+      "/api/profile/email/verify",
+      { newEmail: pendingEmail, otp: emailOtpInput.value.trim() },
+      requestConfig,
+    );
+    updateProfileDisplay(response.data.data);
+    pendingEmail = "";
+    emailRequestForm.reset();
+    emailOtpInput.value = "";
+    emailVerifyForm.hidden = true;
+    setProfileStatus(emailStatus, "Your email address has been updated.");
+  } catch (error) {
+    showProfileError(
+      error,
+      emailStatus,
+      "Unable to verify your email address.",
+    );
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+passwordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(passwordForm);
+  const submitButton = passwordForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setProfileStatus(passwordStatus, "");
+  try {
+    const response = await axios.patch(
+      "/api/profile/password",
+      Object.fromEntries(formData.entries()),
+      requestConfig,
+    );
+    passwordForm.reset();
+    setProfileStatus(
+      passwordStatus,
+      response.data.message || "Your password has been updated.",
+    );
+  } catch (error) {
+    showProfileError(error, passwordStatus, "Unable to update your password.");
+  } finally {
+    submitButton.disabled = false;
+  }
+});
 
 messageInput.addEventListener("input", resizeInput);
 
@@ -683,6 +968,10 @@ conversationSearch.addEventListener("input", () => {
 
 messageForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!hasActiveConversation) {
+    return;
+  }
+
   const messageText = messageInput.value.trim();
 
   if (messageText === "") {
@@ -742,4 +1031,5 @@ messageForm.addEventListener("submit", async (event) => {
 loadConversations();
 loadMessages();
 loadUnreadConversations();
+loadProfile();
 connectChatSocket();

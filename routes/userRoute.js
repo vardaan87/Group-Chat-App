@@ -16,6 +16,13 @@ import {
   listUsers,
   markConversationRead,
 } from "../controllers/conversationController.js";
+import {
+  getProfile,
+  requestEmailChange,
+  updatePassword,
+  updateProfileName,
+  verifyEmailChange,
+} from "../controllers/profileController.js";
 import authenticateToken from "../middlewares/authenticateToken.js";
 
 const router = express.Router();
@@ -25,6 +32,11 @@ router.post("/signup", signup);
 router.post("/resetpass", forgotPassword);
 router.post("/verify-otp", verifyOTP);
 router.post("/reset-password", resetPassword);
+router.get("/profile", authenticateToken, getProfile);
+router.patch("/profile/name", authenticateToken, updateProfileName);
+router.post("/profile/email/request", authenticateToken, requestEmailChange);
+router.post("/profile/email/verify", authenticateToken, verifyEmailChange);
+router.patch("/profile/password", authenticateToken, updatePassword);
 router.get("/messages", authenticateToken, listMessages);
 router.post("/messages", authenticateToken, createMessage);
 router.get("/users", authenticateToken, listUsers);
