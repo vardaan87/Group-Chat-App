@@ -121,59 +121,22 @@
             </span>
           </div>
 
-          <div class="date-divider"><span>Sunday, June 16, 2024</span></div>
-
-          <div class="message-row">
-            <span class="avatar avatar--small avatar--lilac" aria-hidden="true">JD</span>
-            <div class="message-content">
-              <div class="message-meta"><strong>Jamie</strong><time datetime="2024-06-16T10:14">10:14 AM</time></div>
-              <div class="bubble bubble--incoming">Morning, lovely humans ☀️ Anyone up for a little adventure today?</div>
-            </div>
-          </div>
-
-          <div class="message-row">
-            <span class="avatar avatar--small avatar--mint" aria-hidden="true">AR</span>
-            <div class="message-content">
-              <div class="message-meta"><strong>Alex</strong><time datetime="2024-06-16T10:16">10:16 AM</time></div>
-              <div class="bubble bubble--incoming">The new farmers market by the river is open! I’ve been meaning to check it out.</div>
-            </div>
-          </div>
-
-          <div class="message-row message-row--outgoing">
-            <div class="message-content">
-              <div class="message-meta message-meta--outgoing"><time datetime="2024-06-16T10:18">10:18 AM</time><strong>You</strong></div>
-              <div class="bubble bubble--outgoing">That sounds lovely. Coffee and fresh flowers? I’m in 🌷</div>
-            </div>
-            <span class="avatar avatar--small avatar--profile" aria-hidden="true">S</span>
-          </div>
-
-          <div class="message-row">
-            <span class="avatar avatar--small avatar--blue" aria-hidden="true">MK</span>
-            <div class="message-content">
-              <div class="message-meta"><strong>Maya</strong><time datetime="2024-06-16T10:21">10:21 AM</time></div>
-              <div class="bubble bubble--incoming">I’ll bring my camera! Meet at the entrance around 11?</div>
-              <div class="reaction"><span>💛</span> 2</div>
-            </div>
-          </div>
-
-          <div class="typing-indicator" aria-label="Maya is typing">
-            <span class="avatar avatar--tiny avatar--blue">MK</span>
-            <span class="typing-indicator__dots"><i></i><i></i><i></i></span>
-            <span>Maya is typing</span>
-          </div>
+          <div class="conversation-messages" id="conversation-messages"></div>
         </div>
 
         <form class="composer" id="message-form">
           <div class="composer__box">
             <button class="icon-button composer__action" type="button" aria-label="Add attachment"><i class="ri-add-line"></i></button>
-            <textarea id="message-input" rows="1" placeholder="Write a message..." aria-label="Write a message"></textarea>
+            <textarea id="message-input" rows="1" maxlength="2000" placeholder="Write a message..." aria-label="Write a message"></textarea>
             <button class="icon-button composer__emoji" type="button" aria-label="Add emoji"><i class="ri-emotion-happy-line"></i></button>
             <button class="send-button" type="submit" aria-label="Send message"><i class="ri-arrow-up-line"></i></button>
           </div>
+          <p class="composer__error" id="composer-error" role="status" aria-live="polite"></p>
           <p class="composer__hint"><kbd>Enter</kbd> to send <span>·</span> <kbd>Shift + Enter</kbd> for a new line</p>
         </form>
       </section>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="./js/chat.js"></script>
   </body>
 </html>
