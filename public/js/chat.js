@@ -566,6 +566,10 @@ const markConversationRead = async (conversationId) => {
 };
 
 const openConversation = (conversation) => {
+  const previousConversationId = activeConversationId;
+  if (previousConversationId !== null && previousConversationId !== conversation?.id) {
+    leavePersonalRoom(previousConversationId);
+  }
   chatApp.classList.remove(
     "chat-app--no-selection",
     "chat-app--mobile-chats",
@@ -630,7 +634,7 @@ const openConversation = (conversation) => {
 const renderUserResults = () => {
   const searchTerm = userSearch.value.trim().toLocaleLowerCase();
   const matches = availableUsers.filter((user) =>
-    user.name.toLocaleLowerCase().includes(searchTerm),
+    `${user.name} ${user.email}`.toLocaleLowerCase().includes(searchTerm),
   );
   userResults.textContent = "";
 
@@ -656,7 +660,7 @@ const renderUserResults = () => {
     const name = document.createElement("strong");
     name.textContent = user.name;
     const action = document.createElement("span");
-    action.textContent = "Start a private conversation";
+    action.textContent = `${user.email} · Start a private conversation`;
     copy.append(name, action);
     button.append(avatar, copy);
     button.addEventListener("click", () => startConversation(user));
@@ -721,6 +725,11 @@ const joinPersonalRoom = (conversationId) => {
   chatSocket.emit("join_room", { conversationId });
 };
 
+const leavePersonalRoom = (conversationId) => {
+  if (!chatSocket?.connected || conversationId === null || conversationId === undefined) return;
+  chatSocket.emit("leave_room", { conversationId });
+};
+
 const joinLoadedPersonalRooms = () => {
   for (const conversation of conversations) {
     joinPersonalRoom(conversation.id);
@@ -766,9 +775,11 @@ const connectChatSocket = () => {
     return;
   }
 
-  chatSocket = io("http://localhost:3000", {
+  chatSocket = io({
     auth: { token },
   });
+
+  chatSocket.on("connect", () => showError(""));
 
   chatSocket.on("chat:authenticated", ({ userId }) => {
     currentUserId = userId;
@@ -793,6 +804,7 @@ const connectChatSocket = () => {
       localStorage.removeItem("token");
       window.location.replace("/");
     } else {
+      console.error("Socket.IO connection error details:", error.message);
       showError("Real-time connection unavailable. Reconnecting...");
     }
   });

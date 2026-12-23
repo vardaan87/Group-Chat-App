@@ -13,8 +13,8 @@ import {
 
 const GROUP_CONVERSATION_KEY = "group";
 const conversationIncludes = [
-  { association: "participantOne", attributes: ["id", "name"] },
-  { association: "participantTwo", attributes: ["id", "name"] },
+  { association: "participantOne", attributes: ["id", "name", "email"] },
+  { association: "participantTwo", attributes: ["id", "name", "email"] },
 ];
 
 const serializeConversation = (conversation, userId) => {
@@ -33,7 +33,7 @@ const serializeConversation = (conversation, userId) => {
 const listUsers = async (req, res) => {
   try {
     const users = await User.findAll({
-      attributes: ["id", "name"],
+      attributes: ["id", "name", "email"],
       where: { id: { [Op.ne]: req.user.id } },
       order: [["name", "ASC"]],
     });

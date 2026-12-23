@@ -81,6 +81,22 @@ const registerPersonalChatHandlers = (socket) => {
     }
   });
 
+  socket.on("leave_room", async (payload, acknowledge) => {
+    const respond = typeof acknowledge === "function" ? acknowledge : () => {};
+    try {
+      const conversationId = parseConversationId(payload);
+      if (!conversationId || !(await findParticipantConversation(conversationId, userId))) {
+        respond({ success: false, message: "Conversation not found", status: 404 });
+        return;
+      }
+      await socket.leave(conversationRoom(conversationId));
+      respond({ success: true, data: { conversationId } });
+    } catch (error) {
+      console.error("Unable to leave personal chat room:", error);
+      respond({ success: false, message: "Unable to leave conversation", status: 500 });
+    }
+  });
+
   socket.on("new_message", async (payload, acknowledge) => {
     const respond =
       typeof acknowledge === "function" ? acknowledge : () => {};
