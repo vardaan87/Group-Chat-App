@@ -383,12 +383,15 @@ const renderGroups = () => {
     avatar.innerHTML = '<i class="ri-group-line" aria-hidden="true"></i>';
     const copy = document.createElement("span");
     copy.className = "chat-preview__copy";
+    const titleLine = document.createElement("span");
+    titleLine.className = "chat-preview__line";
     const title = document.createElement("strong");
     title.textContent = group.name;
+    titleLine.appendChild(title);
     const subtitle = document.createElement("span");
     subtitle.className = "chat-preview__line chat-preview__message";
     subtitle.textContent = "Group chat";
-    copy.append(title, subtitle);
+    copy.append(titleLine, subtitle);
     link.append(avatar, copy);
     link.addEventListener("click", (event) => {
       event.preventDefault();
