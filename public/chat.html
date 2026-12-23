@@ -212,10 +212,13 @@
         </div>
 
         <form class="composer" id="message-form">
+          <div class="emoji-picker" id="emoji-picker" hidden>
+            <emoji-picker class="light"></emoji-picker>
+          </div>
           <div class="composer__box">
             <button class="icon-button composer__action" type="button" aria-label="Add attachment"><i class="ri-add-line"></i></button>
             <textarea id="message-input" rows="1" maxlength="2000" placeholder="Write a message..." aria-label="Write a message"></textarea>
-            <button class="icon-button composer__emoji" type="button" aria-label="Add emoji"><i class="ri-emotion-happy-line"></i></button>
+            <button class="icon-button composer__emoji" id="emoji-button" type="button" aria-label="Add emoji" aria-expanded="false" aria-controls="emoji-picker"><i class="ri-emotion-happy-line"></i></button>
             <button class="send-button" type="submit" aria-label="Send message"><i class="ri-arrow-up-line"></i></button>
           </div>
           <p class="composer__error" id="composer-error" role="status" aria-live="polite"></p>
@@ -366,6 +369,7 @@
       aria-live="polite"
       hidden
     ></p>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@1.26.3/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="http://localhost:3000/socket.io/socket.io.js"></script>
     <script src="./js/chat.js"></script>

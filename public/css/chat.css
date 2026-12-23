@@ -918,9 +918,51 @@ kbd {
 }
 
 .composer {
-  padding: 15px clamp(22px, 7vw, 100px) 18px;
+  --composer-pad: clamp(22px, 7vw, 100px);
+  position: relative;
+  z-index: 2;
+  padding: 15px var(--composer-pad) 18px;
   background: #fff;
   border-top: 1px solid var(--line);
+}
+
+.emoji-picker {
+  position: absolute;
+  right: var(--composer-pad);
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  width: min(352px, calc(100% - (var(--composer-pad) * 2)));
+  height: min(420px, 58vh);
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #eceaf3;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(49, 43, 99, 0.16);
+}
+
+.emoji-picker[hidden] {
+  display: none;
+}
+
+.emoji-picker emoji-picker {
+  width: 100%;
+  height: 100%;
+  --background: #fff;
+  --border-color: transparent;
+  --border-radius: 0;
+  --border-size: 0;
+  --button-hover-background: #f3f1fb;
+  --button-active-background: #ece8ff;
+  --category-emoji-size: 1.15rem;
+  --emoji-padding: 0.45rem;
+  --emoji-size: 1.45rem;
+  --indicator-color: var(--purple);
+  --input-border-color: #eeedf4;
+  --input-border-radius: 10px;
+  --input-font-size: 13px;
+  --input-padding: 8px 12px;
+  --num-columns: 8;
+  --outline-color: rgba(118, 103, 232, 0.35);
 }
 
 .composer__box {

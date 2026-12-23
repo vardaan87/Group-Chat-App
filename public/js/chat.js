@@ -4,6 +4,9 @@ const messageForm = document.querySelector("#message-form");
 const messageInput = document.querySelector("#message-input");
 const messageError = document.querySelector("#composer-error");
 const sendButton = messageForm.querySelector('button[type="submit"]');
+const emojiButton = document.querySelector("#emoji-button");
+const emojiPicker = document.querySelector("#emoji-picker");
+const emojiPickerElement = emojiPicker.querySelector("emoji-picker");
 const groupChatLink = document.querySelector("#group-chat-link");
 const groupUnreadDot = document.querySelector("#group-unread-dot");
 const directConversationList = document.querySelector("#direct-conversation-list");
@@ -519,6 +522,7 @@ const loadConversations = async () => {
     const response = await axios.get("/api/conversations", requestConfig);
     conversations = response.data.data;
     renderConversations();
+    joinLoadedPersonalRooms();
   } catch (error) {
     handleError(error);
   }
@@ -609,6 +613,7 @@ const openConversation = (conversation) => {
   }
 
   if (conversation) {
+    joinPersonalRoom(conversation.id);
     conversationIntroTitle.textContent =
       `Your conversation with ${conversation.otherUser.name}`;
     conversationIntroDescription.textContent =
@@ -704,6 +709,53 @@ const startConversation = async (user) => {
   }
 };
 
+const joinPersonalRoom = (conversationId) => {
+  if (
+    !chatSocket?.connected ||
+    conversationId === null ||
+    conversationId === undefined
+  ) {
+    return;
+  }
+
+  chatSocket.emit("join_room", { conversationId });
+};
+
+const joinLoadedPersonalRooms = () => {
+  for (const conversation of conversations) {
+    joinPersonalRoom(conversation.id);
+  }
+};
+
+const handleIncomingSocketMessage = (incomingMessage) => {
+  const message = {
+    ...incomingMessage,
+    isMine: incomingMessage.userId === currentUserId,
+  };
+  if (
+    message.conversationId !== null &&
+    !conversations.some(
+      (conversation) => conversation.id === message.conversationId,
+    )
+  ) {
+    loadConversations().then(() => updateLatestPreview(message));
+  } else {
+    updateLatestPreview(message);
+  }
+
+  if (
+    hasActiveConversation &&
+    message.conversationId === activeConversationId
+  ) {
+    mergeMessages([message]);
+    if (!message.isMine) {
+      markConversationRead(activeConversationId);
+    }
+  } else if (!message.isMine) {
+    setUnreadIndicator(message.conversationId, true);
+  }
+};
+
 const connectChatSocket = () => {
   if (!token) {
     return;
@@ -725,37 +777,12 @@ const connectChatSocket = () => {
       loadConversations();
     }
     loadUnreadConversations();
+    joinLoadedPersonalRooms();
     hasAuthenticatedChatSocket = true;
   });
 
-  chatSocket.on("chat:message", (incomingMessage) => {
-    const message = {
-      ...incomingMessage,
-      isMine: incomingMessage.userId === currentUserId,
-    };
-    if (
-      message.conversationId !== null &&
-      !conversations.some(
-        (conversation) => conversation.id === message.conversationId,
-      )
-    ) {
-      loadConversations().then(() => updateLatestPreview(message));
-    } else {
-      updateLatestPreview(message);
-    }
-
-    if (
-      hasActiveConversation &&
-      message.conversationId === activeConversationId
-    ) {
-      mergeMessages([message]);
-      if (!message.isMine) {
-        markConversationRead(activeConversationId);
-      }
-    } else if (!message.isMine) {
-      setUnreadIndicator(message.conversationId, true);
-    }
-  });
+  chatSocket.on("chat:message", handleIncomingSocketMessage);
+  chatSocket.on("new_message", handleIncomingSocketMessage);
 
   chatSocket.on("connect_error", (error) => {
     console.error("Socket.IO connection failed:", error);
@@ -943,6 +970,41 @@ passwordForm.addEventListener("submit", async (event) => {
 
 messageInput.addEventListener("input", resizeInput);
 
+emojiButton.addEventListener("click", () => {
+  const isOpening = emojiPicker.hidden;
+  emojiPicker.hidden = !isOpening;
+  emojiButton.setAttribute("aria-expanded", String(isOpening));
+  if (isOpening) emojiPickerElement.focus();
+});
+
+emojiPickerElement.addEventListener("emoji-click", (event) => {
+  const emoji = event.detail.unicode;
+  const start = messageInput.selectionStart;
+  const end = messageInput.selectionEnd;
+  const value = messageInput.value;
+  if (value.length + emoji.length > Number(messageInput.maxLength)) return;
+  messageInput.value = value.slice(0, start) + emoji + value.slice(end);
+  const caret = start + emoji.length;
+  messageInput.setSelectionRange(caret, caret);
+  resizeInput();
+  messageInput.focus();
+});
+
+document.addEventListener("click", (event) => {
+  if (!emojiPicker.hidden && !emojiPicker.contains(event.target) && !emojiButton.contains(event.target)) {
+    emojiPicker.hidden = true;
+    emojiButton.setAttribute("aria-expanded", "false");
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !emojiPicker.hidden) {
+    emojiPicker.hidden = true;
+    emojiButton.setAttribute("aria-expanded", "false");
+    emojiButton.focus();
+  }
+});
+
 messageInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -992,8 +1054,9 @@ messageForm.addEventListener("submit", async (event) => {
     let message;
 
     if (chatSocket?.connected) {
+      const socketEvent = conversationId === null ? "chat:send" : "new_message";
       message = await new Promise((resolve, reject) => {
-        chatSocket.timeout(10000).emit("chat:send", payload, (error, result) => {
+        chatSocket.timeout(10000).emit(socketEvent, payload, (error, result) => {
           if (error) {
             reject(new Error("No confirmation received from the chat server."));
             return;
