@@ -20,7 +20,6 @@ const userResults = document.querySelector("#user-results");
 const createGroupButton = document.querySelector("#create-group-button");
 const groupCreateForm = document.querySelector("#group-create-form");
 const groupNameInput = document.querySelector("#group-name");
-const groupMemberEmailsInput = document.querySelector("#group-member-emails");
 const conversationTitle = document.querySelector("#conversation-title");
 const conversationSubtitle = document.querySelector("#conversation-subtitle");
 const conversationAvatar = document.querySelector("#conversation-avatar");
@@ -72,6 +71,8 @@ let messages = [];
 let conversations = [];
 let availableUsers = [];
 let groups = [];
+const selectedGroupMemberIds = new Set();
+let groupSelectionMode = false;
 let activeConversationId = null;
 let activeGroupId = null;
 let hasActiveConversation = false;
@@ -723,6 +724,27 @@ const renderUserResults = () => {
 
   userSearchStatus.textContent = "";
   for (const user of matches) {
+    if (groupSelectionMode) {
+      const label = document.createElement("label");
+      label.className = "user-result user-result--selectable";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedGroupMemberIds.has(user.id);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selectedGroupMemberIds.add(user.id);
+        else selectedGroupMemberIds.delete(user.id);
+      });
+      const copy = document.createElement("span");
+      copy.className = "user-result__copy";
+      const name = document.createElement("strong");
+      name.textContent = user.name;
+      const email = document.createElement("span");
+      email.textContent = user.email;
+      copy.append(name, email);
+      label.append(checkbox, copy);
+      userResults.appendChild(label);
+      continue;
+    }
     const button = document.createElement("button");
     button.className = "user-result";
     button.type = "button";
@@ -747,6 +769,9 @@ const renderUserResults = () => {
 const openNewChatDialog = async () => {
   newChatDialog.showModal();
   groupCreateForm.hidden = true;
+  groupSelectionMode = false;
+  selectedGroupMemberIds.clear();
+  createGroupButton.textContent = "+ New group";
   userSearch.hidden = false;
   userResults.hidden = false;
   userSearch.value = "";
@@ -1120,16 +1145,20 @@ groupChatLink.addEventListener("click", (event) => {
 newChatButton.addEventListener("click", openNewChatDialog);
 createGroupButton.addEventListener("click", () => {
   groupCreateForm.hidden = !groupCreateForm.hidden;
-  userSearch.hidden = !groupCreateForm.hidden;
-  userResults.hidden = !groupCreateForm.hidden;
+  groupSelectionMode = !groupCreateForm.hidden;
+  selectedGroupMemberIds.clear();
+  createGroupButton.textContent = groupSelectionMode ? "Back to private chat" : "+ New group";
+  userResults.hidden = false;
+  userSearch.hidden = false;
+  userSearchStatus.textContent = groupSelectionMode ? "Select members for your group." : "";
+  renderUserResults();
   if (!groupCreateForm.hidden) groupNameInput.focus();
 });
 groupCreateForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const emails = groupMemberEmailsInput.value.split(",").map((email) => email.trim().toLocaleLowerCase()).filter(Boolean);
-  const memberIds = emails.map((email) => availableUsers.find((user) => user.email.toLocaleLowerCase() === email)?.id);
-  if (memberIds.some((id) => !id)) {
-    userSearchStatus.textContent = "Check the member emails and try again.";
+  const memberIds = [...selectedGroupMemberIds];
+  if (memberIds.length === 0) {
+    userSearchStatus.textContent = "Select at least one person to add.";
     return;
   }
   try {
@@ -1139,6 +1168,9 @@ groupCreateForm.addEventListener("submit", async (event) => {
     newChatDialog.close();
     groupCreateForm.reset();
     groupCreateForm.hidden = true;
+    groupSelectionMode = false;
+    selectedGroupMemberIds.clear();
+    createGroupButton.textContent = "+ New group";
     userSearch.hidden = false;
     userResults.hidden = false;
     openGroup(response.data.data);

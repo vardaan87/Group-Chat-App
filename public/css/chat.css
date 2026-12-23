@@ -340,6 +340,62 @@ kbd {
   background: #f2f0ff;
 }
 
+.user-result--selectable {
+  min-height: 54px;
+  cursor: pointer;
+}
+
+.user-result--selectable input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--purple);
+}
+
+.group-create-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.group-create-form[hidden] {
+  display: none;
+}
+
+.group-create-form__name {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.group-create-form__input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: #f5f5f8;
+  border: 1px solid #f1f0f5;
+  border-radius: 10px;
+  outline: 0;
+}
+
+.group-create-form__input:focus {
+  border-color: #c9c3fb;
+  box-shadow: 0 0 0 3px rgba(118, 103, 232, 0.08);
+}
+
+.group-create-form__hint {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.group-create-form .send-button {
+  width: 100%;
+  margin-top: 5px;
+}
+
 .user-result__avatar {
   display: grid;
   width: 38px;

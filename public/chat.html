@@ -119,7 +119,7 @@
             <div>
               <h2 id="new-chat-title">Start a conversation</h2>
               <p>Choose someone to message privately.</p>
-              <button class="text-button" id="create-group-button" type="button">Create a group</button>
+              <button class="text-button" id="create-group-button" type="button">+ New group</button>
             </div>
             <button
               class="icon-button"
@@ -146,9 +146,10 @@
             aria-live="polite"
           ></p>
           <div class="user-results" id="user-results"></div>
-          <form id="group-create-form" hidden>
-            <label class="new-chat-search"><input id="group-name" maxlength="80" required placeholder="Group name" aria-label="Group name" /></label>
-            <label class="new-chat-search"><input id="group-member-emails" required placeholder="Member emails, separated by commas" aria-label="Member emails" /></label>
+          <form class="group-create-form" id="group-create-form" hidden>
+            <label class="group-create-form__name" for="group-name">Group name</label>
+            <input class="group-create-form__input" id="group-name" maxlength="80" required placeholder="e.g. Weekend plans" />
+            <p class="group-create-form__hint">Choose the people you want to add.</p>
             <button class="send-button" type="submit">Create group</button>
           </form>
         </div>
