@@ -5,6 +5,9 @@ import {
   createDirectMessage,
 } from "../../services/chatMessageService.js";
 import { broadcastMessage } from "./chat.js";
+import ChatGroupMember from "../../models/chatGroupMemberModel.js";
+import ChatGroupMessage from "../../models/chatGroupMessageModel.js";
+import { groupRoom, isMember } from "../../controllers/groupController.js";
 
 let personalChatServer;
 
@@ -137,6 +140,52 @@ const registerPersonalChatHandlers = (socket) => {
         message: "Unable to save chat message",
         status: 500,
       });
+    }
+  });
+
+  socket.on("group:join", async (payload, acknowledge) => {
+    const respond = typeof acknowledge === "function" ? acknowledge : () => {};
+    const groupId = Number(payload?.groupId);
+    if (!Number.isSafeInteger(groupId) || !(await isMember(groupId, userId))) {
+      respond({ success: false, message: "Group not found", status: 404 });
+      return;
+    }
+    await socket.join(groupRoom(groupId));
+    respond({ success: true, data: { groupId } });
+  });
+
+  socket.on("group:leave", async (payload, acknowledge) => {
+    const respond = typeof acknowledge === "function" ? acknowledge : () => {};
+    const groupId = Number(payload?.groupId);
+    if (!Number.isSafeInteger(groupId) || !(await isMember(groupId, userId))) {
+      respond({ success: false, message: "Group not found", status: 404 });
+      return;
+    }
+    await socket.leave(groupRoom(groupId));
+    respond({ success: true, data: { groupId } });
+  });
+
+  socket.on("group:send", async (payload, acknowledge) => {
+    const respond = typeof acknowledge === "function" ? acknowledge : () => {};
+    try {
+      const groupId = Number(payload?.groupId);
+      const message = typeof payload?.message === "string" ? payload.message.trim() : "";
+      if (!Number.isSafeInteger(groupId) || !message || message.length > 2000) {
+        respond({ success: false, message: "Invalid group message", status: 400 });
+        return;
+      }
+      if (!(await isMember(groupId, userId))) {
+        respond({ success: false, message: "Group not found", status: 404 });
+        return;
+      }
+      const record = await ChatGroupMessage.create({ groupId, userId, message });
+      await record.reload({ include: [{ association: "sender", attributes: ["name"] }] });
+      const data = { id: record.id, groupId, userId, senderName: record.sender?.name, message, createdAt: record.createdAt };
+      personalChatServer?.to(groupRoom(groupId)).emit("group:message", data);
+      respond({ success: true, data: { ...data, isMine: true } });
+    } catch (error) {
+      console.error("Unable to send group message over Socket.IO:", error);
+      respond({ success: false, message: "Unable to send group message", status: 500 });
     }
   });
 };

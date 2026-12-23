@@ -19,7 +19,7 @@
     <main class="chat-app chat-app--no-selection">
       <aside class="sidebar" aria-label="Chats">
         <div class="sidebar__top">
-          <a class="brand" href="/" aria-label="Group Chat home">
+          <a class="brand" href="/chat.html" aria-label="Group Chat home">
             <span class="brand__icon"><i class="ri-chat-smile-3-fill"></i></span>
             <span>little<span class="brand__accent">talk</span></span>
           </a>
@@ -71,6 +71,7 @@
               </span>
             </a>
             <div class="direct-conversation-list" id="direct-conversation-list"></div>
+            <div class="direct-conversation-list" id="group-conversation-list" aria-label="Your groups"></div>
           </nav>
         </div>
 
@@ -118,6 +119,7 @@
             <div>
               <h2 id="new-chat-title">Start a conversation</h2>
               <p>Choose someone to message privately.</p>
+              <button class="text-button" id="create-group-button" type="button">Create a group</button>
             </div>
             <button
               class="icon-button"
@@ -144,6 +146,11 @@
             aria-live="polite"
           ></p>
           <div class="user-results" id="user-results"></div>
+          <form id="group-create-form" hidden>
+            <label class="new-chat-search"><input id="group-name" maxlength="80" required placeholder="Group name" aria-label="Group name" /></label>
+            <label class="new-chat-search"><input id="group-member-emails" required placeholder="Member emails, separated by commas" aria-label="Member emails" /></label>
+            <button class="send-button" type="submit">Create group</button>
+          </form>
         </div>
       </dialog>
 

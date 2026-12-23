@@ -19,6 +19,7 @@ const attachChatSocket = (server) => {
     registerChatHandlers(socket);
     registerPersonalChatHandlers(socket);
   });
+  return io;
 };
 
 export { attachChatSocket, broadcastMessage };

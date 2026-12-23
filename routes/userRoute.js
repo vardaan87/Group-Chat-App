@@ -24,6 +24,7 @@ import {
   verifyEmailChange,
 } from "../controllers/profileController.js";
 import authenticateToken from "../middlewares/authenticateToken.js";
+import { createGroup, createGroupMessage, listGroupMessages, listGroups } from "../controllers/groupController.js";
 
 const router = express.Router();
 
@@ -54,5 +55,9 @@ router.post(
   authenticateToken,
   createDirectMessage,
 );
+router.get("/groups", authenticateToken, listGroups);
+router.post("/groups", authenticateToken, createGroup);
+router.get("/groups/:groupId/messages", authenticateToken, listGroupMessages);
+router.post("/groups/:groupId/messages", authenticateToken, createGroupMessage);
 
 export default router;

@@ -10,12 +10,17 @@ const emojiPickerElement = emojiPicker.querySelector("emoji-picker");
 const groupChatLink = document.querySelector("#group-chat-link");
 const groupUnreadDot = document.querySelector("#group-unread-dot");
 const directConversationList = document.querySelector("#direct-conversation-list");
+const groupConversationList = document.querySelector("#group-conversation-list");
 const newChatButton = document.querySelector("#new-chat-button");
 const newChatDialog = document.querySelector("#new-chat-dialog");
 const closeNewChatButton = document.querySelector("#close-new-chat");
 const userSearch = document.querySelector("#user-search");
 const userSearchStatus = document.querySelector("#user-search-status");
 const userResults = document.querySelector("#user-results");
+const createGroupButton = document.querySelector("#create-group-button");
+const groupCreateForm = document.querySelector("#group-create-form");
+const groupNameInput = document.querySelector("#group-name");
+const groupMemberEmailsInput = document.querySelector("#group-member-emails");
 const conversationTitle = document.querySelector("#conversation-title");
 const conversationSubtitle = document.querySelector("#conversation-subtitle");
 const conversationAvatar = document.querySelector("#conversation-avatar");
@@ -66,7 +71,9 @@ const requestConfig = {
 let messages = [];
 let conversations = [];
 let availableUsers = [];
+let groups = [];
 let activeConversationId = null;
+let activeGroupId = null;
 let hasActiveConversation = false;
 const unreadConversationKeys = new Set();
 let unreadStateVersion = 0;
@@ -362,6 +369,45 @@ const renderConversations = () => {
   renderUnreadIndicators();
 };
 
+const renderGroups = () => {
+  groupConversationList.textContent = "";
+  for (const group of groups) {
+    const link = document.createElement("a");
+    link.className = "chat-preview";
+    link.href = "#conversation";
+    link.dataset.groupId = String(group.id);
+    if (group.id === activeGroupId) link.classList.add("chat-preview--active");
+    const avatar = document.createElement("span");
+    avatar.className = "avatar avatar--group avatar--peach";
+    avatar.innerHTML = '<i class="ri-group-line" aria-hidden="true"></i>';
+    const copy = document.createElement("span");
+    copy.className = "chat-preview__copy";
+    const title = document.createElement("strong");
+    title.textContent = group.name;
+    const subtitle = document.createElement("span");
+    subtitle.className = "chat-preview__line chat-preview__message";
+    subtitle.textContent = "Group chat";
+    copy.append(title, subtitle);
+    link.append(avatar, copy);
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      openGroup(group);
+    });
+    groupConversationList.appendChild(link);
+  }
+};
+
+const loadGroups = async () => {
+  try {
+    const response = await axios.get("/api/groups", requestConfig);
+    groups = response.data.data;
+    renderGroups();
+    if (chatSocket?.connected) groups.forEach((group) => chatSocket.emit("group:join", { groupId: group.id }));
+  } catch (error) {
+    handleError(error);
+  }
+};
+
 const updateLatestPreview = (message) => {
   const conversationId = message.conversationId ?? null;
   const previewLink =
@@ -498,20 +544,23 @@ const loadMessages = async () => {
     return;
   }
 
+  const requestedGroupId = activeGroupId;
   const requestedConversationId = activeConversationId;
   const endpoint =
-    requestedConversationId === null
+    requestedGroupId !== null
+      ? `/api/groups/${requestedGroupId}/messages`
+      : requestedConversationId === null
       ? "/api/messages"
       : `/api/conversations/${requestedConversationId}/messages`;
 
   try {
     const response = await axios.get(endpoint, requestConfig);
-    if (requestedConversationId !== activeConversationId) {
+    if (requestedConversationId !== activeConversationId || requestedGroupId !== activeGroupId) {
       return;
     }
 
     mergeMessages(response.data.data);
-    await markConversationRead(requestedConversationId);
+    if (requestedGroupId === null) await markConversationRead(requestedConversationId);
   } catch (error) {
     handleError(error);
   }
@@ -566,6 +615,7 @@ const markConversationRead = async (conversationId) => {
 };
 
 const openConversation = (conversation) => {
+  if (activeGroupId !== null) chatSocket?.emit("group:leave", { groupId: activeGroupId });
   const previousConversationId = activeConversationId;
   if (previousConversationId !== null && previousConversationId !== conversation?.id) {
     leavePersonalRoom(previousConversationId);
@@ -581,6 +631,7 @@ const openConversation = (conversation) => {
   hasActiveConversation = true;
   setProfileMenuOpen(false);
   activeConversationId = conversation ? conversation.id : null;
+  activeGroupId = null;
   setUnreadIndicator(activeConversationId, false);
   groupChatLink.classList.toggle("chat-preview--active", !conversation);
   if (conversation) {
@@ -626,6 +677,31 @@ const openConversation = (conversation) => {
   }
 
   renderConversations();
+  renderGroups();
+  messages = [];
+  displayMessages();
+  loadMessages();
+};
+
+const openGroup = (group) => {
+  if (activeGroupId !== null && activeGroupId !== group.id) chatSocket?.emit("group:leave", { groupId: activeGroupId });
+  activeConversationId = null;
+  activeGroupId = group.id;
+  hasActiveConversation = true;
+  conversationEmptyState.hidden = true;
+  profilePage.hidden = true;
+  conversationSection.hidden = false;
+  chatApp.classList.remove("chat-app--no-selection", "chat-app--mobile-chats", "chat-app--profile-open");
+  conversationTitle.textContent = group.name;
+  conversationSubtitle.textContent = "Group conversation";
+  conversationAvatar.className = "avatar avatar--group avatar--peach avatar--header";
+  conversationAvatar.innerHTML = '<i class="ri-group-line" aria-hidden="true"></i>';
+  conversationIntro.hidden = true;
+  memberStack.hidden = true;
+  conversationSection.setAttribute("aria-label", `${group.name} group conversation`);
+  groupChatLink.classList.remove("chat-preview--active");
+  chatSocket?.emit("group:join", { groupId: group.id });
+  renderGroups();
   messages = [];
   displayMessages();
   loadMessages();
@@ -670,6 +746,9 @@ const renderUserResults = () => {
 
 const openNewChatDialog = async () => {
   newChatDialog.showModal();
+  groupCreateForm.hidden = true;
+  userSearch.hidden = false;
+  userResults.hidden = false;
   userSearch.value = "";
   userResults.textContent = "";
   userSearchStatus.textContent = "Loading users...";
@@ -765,6 +844,13 @@ const handleIncomingSocketMessage = (incomingMessage) => {
   }
 };
 
+const handleIncomingGroupMessage = (incomingMessage) => {
+  const message = { ...incomingMessage, isMine: incomingMessage.userId === currentUserId };
+  if (activeGroupId === message.groupId) {
+    mergeMessages([message]);
+  }
+};
+
 const connectChatSocket = () => {
   if (!token) {
     return;
@@ -789,11 +875,13 @@ const connectChatSocket = () => {
     }
     loadUnreadConversations();
     joinLoadedPersonalRooms();
+    groups.forEach((group) => chatSocket.emit("group:join", { groupId: group.id }));
     hasAuthenticatedChatSocket = true;
   });
 
   chatSocket.on("chat:message", handleIncomingSocketMessage);
   chatSocket.on("new_message", handleIncomingSocketMessage);
+  chatSocket.on("group:message", handleIncomingGroupMessage);
 
   chatSocket.on("connect_error", (error) => {
     console.error("Socket.IO connection failed:", error);
@@ -1030,6 +1118,34 @@ groupChatLink.addEventListener("click", (event) => {
 });
 
 newChatButton.addEventListener("click", openNewChatDialog);
+createGroupButton.addEventListener("click", () => {
+  groupCreateForm.hidden = !groupCreateForm.hidden;
+  userSearch.hidden = !groupCreateForm.hidden;
+  userResults.hidden = !groupCreateForm.hidden;
+  if (!groupCreateForm.hidden) groupNameInput.focus();
+});
+groupCreateForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const emails = groupMemberEmailsInput.value.split(",").map((email) => email.trim().toLocaleLowerCase()).filter(Boolean);
+  const memberIds = emails.map((email) => availableUsers.find((user) => user.email.toLocaleLowerCase() === email)?.id);
+  if (memberIds.some((id) => !id)) {
+    userSearchStatus.textContent = "Check the member emails and try again.";
+    return;
+  }
+  try {
+    const response = await axios.post("/api/groups", { name: groupNameInput.value.trim(), memberIds }, requestConfig);
+    groups.push(response.data.data);
+    renderGroups();
+    newChatDialog.close();
+    groupCreateForm.reset();
+    groupCreateForm.hidden = true;
+    userSearch.hidden = false;
+    userResults.hidden = false;
+    openGroup(response.data.data);
+  } catch (error) {
+    handleError(error, userSearchStatus);
+  }
+});
 closeNewChatButton.addEventListener("click", () => newChatDialog.close());
 userSearch.addEventListener("input", renderUserResults);
 
@@ -1057,16 +1173,19 @@ messageForm.addEventListener("submit", async (event) => {
   showError("");
 
   try {
+    const groupId = activeGroupId;
     const conversationId = activeConversationId;
     const endpoint =
-      conversationId === null
+      groupId !== null
+        ? `/api/groups/${groupId}/messages`
+        : conversationId === null
         ? "/api/messages"
         : `/api/conversations/${conversationId}/messages`;
-    const payload = { message: messageText, conversationId };
+    const payload = groupId !== null ? { message: messageText, groupId } : { message: messageText, conversationId };
     let message;
 
     if (chatSocket?.connected) {
-      const socketEvent = conversationId === null ? "chat:send" : "new_message";
+      const socketEvent = groupId !== null ? "group:send" : conversationId === null ? "chat:send" : "new_message";
       message = await new Promise((resolve, reject) => {
         chatSocket.timeout(10000).emit(socketEvent, payload, (error, result) => {
           if (error) {
@@ -1090,7 +1209,7 @@ messageForm.addEventListener("submit", async (event) => {
     }
 
     updateLatestPreview(message);
-    if (conversationId === activeConversationId) {
+    if (groupId === activeGroupId || (groupId === null && conversationId === activeConversationId)) {
       mergeMessages([message]);
     }
     messageInput.value = "";
@@ -1104,6 +1223,7 @@ messageForm.addEventListener("submit", async (event) => {
 });
 
 loadConversations();
+loadGroups();
 loadMessages();
 loadUnreadConversations();
 loadProfile();

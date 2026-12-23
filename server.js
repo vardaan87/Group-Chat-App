@@ -20,7 +20,7 @@ const __dirname = path.dirname(__filename);
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use("/api", userRoutes);
-attachChatSocket(server);
+app.set("io", attachChatSocket(server));
 
 const connection = async () => {
   try {
