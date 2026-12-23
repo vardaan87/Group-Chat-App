@@ -6,8 +6,11 @@ import ChatReadState from "../models/chatReadStateModel.js";
 import DirectMessage from "../models/directMessageModel.js";
 import User from "../models/userModel.js";
 import { broadcastMessage } from "../config/chatSocket.js";
+import {
+  ChatMessageError,
+  createDirectMessage as persistDirectMessage,
+} from "../services/chatMessageService.js";
 
-const MAX_MESSAGE_LENGTH = 2000;
 const GROUP_CONVERSATION_KEY = "group";
 const conversationIncludes = [
   { association: "participantOne", attributes: ["id", "name"] },
@@ -288,68 +291,23 @@ const listDirectMessages = async (req, res) => {
 };
 
 const createDirectMessage = async (req, res) => {
-  const message =
-    typeof req.body?.message === "string" ? req.body.message.trim() : "";
-
-  if (!message) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Message cannot be empty" });
-  }
-
-  if (message.length > MAX_MESSAGE_LENGTH) {
-    return res.status(400).json({
-      success: false,
-      message: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer`,
-    });
-  }
-
-  let transaction;
   try {
-    transaction = await sequelize.transaction();
-    const conversation = await findConversationForUser(
-      req.params.conversationId,
+    const result = await persistDirectMessage(
       req.user.id,
+      req.params.conversationId,
+      req.body?.message,
     );
-    if (!conversation) {
-      await transaction.rollback();
-      return res
-        .status(404)
-        .json({ success: false, message: "Conversation not found" });
-    }
-
-    const record = await DirectMessage.create(
-      {
-        conversationId: conversation.id,
-        userId: req.user.id,
-        message,
-      },
-      { transaction },
-    );
-    await record.reload({
-      include: [{ association: "sender", attributes: ["name"] }],
-      transaction,
-    });
-    await conversation.update({ updatedAt: new Date() }, { transaction });
-    await transaction.commit();
-
-    broadcastMessage(record, [conversation.userOneId, conversation.userTwoId]);
+    broadcastMessage(result.record, result.recipientUserIds);
 
     return res.status(201).json({
       success: true,
-      data: {
-        id: record.id,
-        conversationId: record.conversationId,
-        userId: record.userId,
-        senderName: record.sender?.name,
-        message: record.message,
-        createdAt: record.createdAt,
-        isMine: true,
-      },
+      data: result.data,
     });
   } catch (error) {
-    if (transaction && !transaction.finished) {
-      await transaction.rollback();
+    if (error instanceof ChatMessageError) {
+      return res
+        .status(error.statusCode)
+        .json({ success: false, message: error.message });
     }
 
     console.error("Unable to save direct message:", error);

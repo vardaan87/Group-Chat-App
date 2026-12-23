@@ -1,5 +1,9 @@
 import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
+import {
+  ChatMessageError,
+  createChatMessage,
+} from "../services/chatMessageService.js";
 
 let chatSocketServer;
 
@@ -10,7 +14,7 @@ const createAuthenticationError = (code, message) => {
 };
 
 const attachChatSocket = (server) => {
-  chatSocketServer = new Server(server);
+  chatSocketServer = new Server(server, { maxHttpBufferSize: 16_384 });
 
   chatSocketServer.use((socket, next) => {
     const token = socket.handshake.auth?.token;
@@ -66,6 +70,32 @@ const attachChatSocket = (server) => {
     const userId = socket.data.userId;
     socket.join(`user:${userId}`);
     socket.emit("chat:authenticated", { userId });
+
+    socket.on("chat:send", async (payload, acknowledge) => {
+      const respond =
+        typeof acknowledge === "function" ? acknowledge : () => {};
+      try {
+        const result = await createChatMessage(userId, payload);
+        broadcastMessage(result.record, result.recipientUserIds);
+        respond({ success: true, data: result.data });
+      } catch (error) {
+        if (error instanceof ChatMessageError) {
+          respond({
+            success: false,
+            message: error.message,
+            status: error.statusCode,
+          });
+          return;
+        }
+
+        console.error("Unable to save chat message over Socket.IO:", error);
+        respond({
+          success: false,
+          message: "Unable to save chat message",
+          status: 500,
+        });
+      }
+    });
   });
 };
 

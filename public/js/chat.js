@@ -699,15 +699,35 @@ messageForm.addEventListener("submit", async (event) => {
       conversationId === null
         ? "/api/messages"
         : `/api/conversations/${conversationId}/messages`;
-    const response = await axios.post(
-      endpoint,
-      { message: messageText },
-      requestConfig,
-    );
+    const payload = { message: messageText, conversationId };
+    let message;
 
-    updateLatestPreview(response.data.data);
+    if (chatSocket?.connected) {
+      message = await new Promise((resolve, reject) => {
+        chatSocket.timeout(10000).emit("chat:send", payload, (error, result) => {
+          if (error) {
+            reject(new Error("No confirmation received from the chat server."));
+            return;
+          }
+          if (!result?.success) {
+            reject(new Error(result?.message || "Unable to send chat message"));
+            return;
+          }
+          resolve(result.data);
+        });
+      });
+    } else {
+      const response = await axios.post(
+        endpoint,
+        { message: messageText },
+        requestConfig,
+      );
+      message = response.data.data;
+    }
+
+    updateLatestPreview(message);
     if (conversationId === activeConversationId) {
-      mergeMessages([response.data.data]);
+      mergeMessages([message]);
     }
     messageInput.value = "";
     resizeInput();
