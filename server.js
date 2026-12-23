@@ -9,7 +9,7 @@ import userRoutes from "./routes/userRoute.js";
 
 const app = express();
 const server = createServer(app);
-const port = process.env.PORT;
+const port = process.env.PORT || 3000;
 
 //Middlewares
 app.use(express.json());

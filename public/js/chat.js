@@ -43,8 +43,7 @@ let activeConversationId = null;
 const unreadConversationKeys = new Set();
 let unreadStateVersion = 0;
 let chatSocket;
-let reconnectDelay = 1000;
-let reconnectTimer;
+let currentUserId;
 let hasAuthenticatedChatSocket = false;
 
 const showError = (text) => {
@@ -598,80 +597,62 @@ const connectChatSocket = () => {
     return;
   }
 
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const connection = new WebSocket(
-    protocol + "//" + window.location.host + "/ws/chat",
-  );
-  chatSocket = connection;
+  if (typeof io !== "function") {
+    showError("Socket.IO could not load. Check the server connection.");
+    return;
+  }
 
-  connection.addEventListener("open", () => {
-    connection.send(JSON.stringify({ type: "authenticate", token }));
+  chatSocket = io("http://localhost:3000", {
+    auth: { token },
   });
 
-  connection.addEventListener("message", (event) => {
-    let payload;
-    try {
-      payload = JSON.parse(event.data);
-    } catch (error) {
-      console.error("Invalid chat WebSocket response:", error);
-      return;
+  chatSocket.on("chat:authenticated", ({ userId }) => {
+    currentUserId = userId;
+    if (hasAuthenticatedChatSocket) {
+      loadMessages();
+      loadConversations();
+    }
+    loadUnreadConversations();
+    hasAuthenticatedChatSocket = true;
+  });
+
+  chatSocket.on("chat:message", (incomingMessage) => {
+    const message = {
+      ...incomingMessage,
+      isMine: incomingMessage.userId === currentUserId,
+    };
+    if (
+      message.conversationId !== null &&
+      !conversations.some(
+        (conversation) => conversation.id === message.conversationId,
+      )
+    ) {
+      loadConversations().then(() => updateLatestPreview(message));
+    } else {
+      updateLatestPreview(message);
     }
 
-    if (payload.type === "authenticated") {
-      reconnectDelay = 1000;
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = undefined;
+    if (message.conversationId === activeConversationId) {
+      mergeMessages([message]);
+      if (!message.isMine) {
+        markConversationRead(activeConversationId);
       }
-      if (hasAuthenticatedChatSocket) {
-        loadMessages();
-        loadConversations();
-      }
-      loadUnreadConversations();
-      hasAuthenticatedChatSocket = true;
-    } else if (payload.type === "message" && payload.data) {
-      const message = payload.data;
-      if (
-        message.conversationId !== null &&
-        !conversations.some(
-          (conversation) => conversation.id === message.conversationId,
-        )
-      ) {
-        loadConversations().then(() => updateLatestPreview(message));
-      } else {
-        updateLatestPreview(message);
-      }
-
-      if (message.conversationId === activeConversationId) {
-        mergeMessages([message]);
-        if (!message.isMine) {
-          markConversationRead(activeConversationId);
-        }
-      } else if (!message.isMine) {
-        setUnreadIndicator(message.conversationId, true);
-      }
-    } else if (payload.type === "error") {
-      showError(payload.message);
+    } else if (!message.isMine) {
+      setUnreadIndicator(message.conversationId, true);
     }
   });
 
-  connection.addEventListener("close", (event) => {
-    if (chatSocket !== connection) {
-      return;
-    }
-
-    if (event.code === 1008) {
+  chatSocket.on("connect_error", (error) => {
+    console.error("Socket.IO connection failed:", error);
+    if (
+      error.data?.code === "AUTH_INVALID" ||
+      error.data?.code === "AUTH_REQUIRED"
+    ) {
       localStorage.removeItem("token");
       window.location.replace("/");
-      return;
+    } else {
+      showError("Real-time connection unavailable. Reconnecting...");
     }
-
-    reconnectTimer = setTimeout(connectChatSocket, reconnectDelay);
-    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
-  });
-
-  connection.addEventListener("error", () => {
-    console.error("Chat WebSocket connection failed");
   });
 };
 

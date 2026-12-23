@@ -1,142 +1,99 @@
 import jwt from "jsonwebtoken";
-import { WebSocket, WebSocketServer } from "ws";
+import { Server } from "socket.io";
 
-let chatWebSocketServer;
+let chatSocketServer;
 
-const sendEvent = (socket, event) => {
-  if (socket.readyState !== WebSocket.OPEN) {
-    return;
-  }
-
-  socket.send(JSON.stringify(event), (error) => {
-    if (error) {
-      console.error("Unable to send chat WebSocket event:", error);
-    }
-  });
-};
-
-const rejectSocket = (socket, message, code = 1008) => {
-  sendEvent(socket, { type: "error", message });
-  socket.close(code, message);
-};
-
-const authenticateSocket = (socket, rawMessage) => {
-  let event;
-  try {
-    event = JSON.parse(rawMessage.toString());
-  } catch {
-    rejectSocket(socket, "Invalid authentication message");
-    return;
-  }
-
-  if (
-    typeof event !== "object" ||
-    event === null ||
-    event.type !== "authenticate" ||
-    typeof event.token !== "string"
-  ) {
-    rejectSocket(socket, "Authentication is required");
-    return;
-  }
-
-  if (!process.env.JWT_SECRET_KEY) {
-    console.error("JWT_SECRET_KEY is not configured");
-    rejectSocket(socket, "Authentication is unavailable", 1011);
-    return;
-  }
-
-  let decoded;
-  try {
-    decoded = jwt.verify(event.token, process.env.JWT_SECRET_KEY);
-  } catch {
-    rejectSocket(socket, "Invalid or expired token");
-    return;
-  }
-
-  if (
-    typeof decoded !== "object" ||
-    decoded === null ||
-    !Number.isInteger(decoded.id)
-  ) {
-    rejectSocket(socket, "Invalid or expired token");
-    return;
-  }
-
-  socket.userId = decoded.id;
-  sendEvent(socket, { type: "authenticated", userId: decoded.id });
+const createAuthenticationError = (code, message) => {
+  const error = new Error(message);
+  error.data = { code };
+  return error;
 };
 
 const attachChatSocket = (server) => {
-  chatWebSocketServer = new WebSocketServer({
-    noServer: true,
-    maxPayload: 4096,
-  });
+  chatSocketServer = new Server(server);
 
-  server.on("upgrade", (request, socket, head) => {
-    let pathname;
+  chatSocketServer.use((socket, next) => {
+    const token = socket.handshake.auth?.token;
+    if (typeof token !== "string" || !token) {
+      return next(
+        createAuthenticationError(
+          "AUTH_REQUIRED",
+          "Authentication is required",
+        ),
+      );
+    }
+
+    if (!process.env.JWT_SECRET_KEY) {
+      console.error("JWT_SECRET_KEY is not configured");
+      return next(
+        createAuthenticationError(
+          "AUTH_UNAVAILABLE",
+          "Authentication is unavailable",
+        ),
+      );
+    }
+
+    let decoded;
     try {
-      pathname = new URL(request.url || "/", "http://localhost").pathname;
+      decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
     } catch {
-      socket.destroy();
-      return;
+      return next(
+        createAuthenticationError(
+          "AUTH_INVALID",
+          "Invalid or expired token",
+        ),
+      );
     }
 
-    if (pathname !== "/ws/chat") {
-      socket.destroy();
-      return;
+    if (
+      typeof decoded !== "object" ||
+      decoded === null ||
+      !Number.isInteger(decoded.id)
+    ) {
+      return next(
+        createAuthenticationError(
+          "AUTH_INVALID",
+          "Invalid or expired token",
+        ),
+      );
     }
 
-    chatWebSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
-      chatWebSocketServer.emit("connection", webSocket, request);
-    });
+    socket.data.userId = decoded.id;
+    return next();
   });
 
-  chatWebSocketServer.on("connection", (socket) => {
-    const authTimeout = setTimeout(() => {
-      if (!Number.isInteger(socket.userId)) {
-        socket.close(1008, "Authentication timed out");
-      }
-    }, 10000);
-
-    socket.once("message", (rawMessage) => {
-      clearTimeout(authTimeout);
-      authenticateSocket(socket, rawMessage);
-    });
-
-    socket.once("close", () => {
-      clearTimeout(authTimeout);
-    });
-
-    socket.on("error", (error) => {
-      console.error("Chat WebSocket error:", error);
-    });
+  chatSocketServer.on("connection", (socket) => {
+    const userId = socket.data.userId;
+    socket.join(`user:${userId}`);
+    socket.emit("chat:authenticated", { userId });
   });
 };
 
 const broadcastMessage = (record, recipientUserIds = null) => {
-  if (!chatWebSocketServer) {
+  if (!chatSocketServer) {
     return;
   }
 
-  for (const socket of chatWebSocketServer.clients) {
-    if (
-      !Number.isInteger(socket.userId) ||
-      (recipientUserIds && !recipientUserIds.includes(socket.userId))
-    ) {
-      continue;
-    }
+  const message = {
+    id: record.id,
+    conversationId: record.conversationId || null,
+    userId: record.userId,
+    senderName: record.sender?.name,
+    message: record.message,
+    createdAt: record.createdAt,
+  };
+  const userIds =
+    recipientUserIds ||
+    new Set(
+      Array.from(chatSocketServer.sockets.sockets.values())
+        .map((socket) => socket.data.userId)
+        .filter(Number.isInteger),
+    );
 
-    sendEvent(socket, {
-      type: "message",
-      data: {
-        id: record.id,
-        conversationId: record.conversationId || null,
-        userId: record.userId,
-        senderName: record.sender?.name,
-        message: record.message,
-        createdAt: record.createdAt,
-        isMine: record.userId === socket.userId,
-      },
+  for (const userId of userIds) {
+    chatSocketServer.to(`user:${userId}`).emit("chat:message", {
+      ...message,
+      isMine: record.userId === userId,
     });
   }
 };
