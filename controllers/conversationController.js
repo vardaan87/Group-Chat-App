@@ -5,7 +5,7 @@ import ChatMessage from "../models/chatMessageModel.js";
 import ChatReadState from "../models/chatReadStateModel.js";
 import DirectMessage from "../models/directMessageModel.js";
 import User from "../models/userModel.js";
-import { broadcastMessage } from "../config/chatSocket.js";
+import { broadcastMessage } from "../socket-io/index.js";
 import {
   ChatMessageError,
   createDirectMessage as persistDirectMessage,

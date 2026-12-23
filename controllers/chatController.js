@@ -1,5 +1,5 @@
 import ChatMessage from "../models/chatMessageModel.js";
-import { broadcastMessage } from "../config/chatSocket.js";
+import { broadcastMessage } from "../socket-io/index.js";
 import {
   ChatMessageError,
   createGroupMessage,

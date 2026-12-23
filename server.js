@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import path from "path";
 import { fileURLToPath } from "url";
 import sequelize from "./config/database.js";
-import { attachChatSocket } from "./config/chatSocket.js";
+import { attachChatSocket } from "./socket-io/index.js";
 import userRoutes from "./routes/userRoute.js";
 
 const app = express();
