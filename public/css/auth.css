@@ -1,22 +1,19 @@
-/*=============== GOOGLE FONTS ===============*/
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
-/*=============== VARIABLES CSS ===============*/
 :root {
-  /*========== Colors ==========*/
-  /*Color mode HSL(hue, saturation, lightness)*/
-  --white-color: hsl(0, 0%, 100%);
-  --black-color: hsl(0, 0%, 0%);
-
-  /*========== Font and typography ==========*/
-  /*.5rem = 8px | 1rem = 16px ...*/
-  --body-font: "Poppins", sans-serif;
-  --h1-font-size: 2rem;
+  --white-color: #fff;
+  --black-color: #242338;
+  --body-font: "DM Sans", sans-serif;
+  --heading-font: "Manrope", sans-serif;
+  --ink: #242338;
+  --muted: #9695a7;
+  --purple: #7667e8;
+  --line: #efeff4;
+  --h1-font-size: 1.75rem;
   --normal-font-size: 1rem;
   --small-font-size: 0.813rem;
 }
 
-/*=============== BASE ===============*/
 * {
   box-sizing: border-box;
   padding: 0;
@@ -31,36 +28,49 @@ button {
 }
 
 body {
-  background-color: hsl(240, 20%, 15%);
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 67% 4%, rgba(229, 224, 255, 0.6), transparent 38%),
+    #f5f5f9;
 }
 
 a {
+  color: var(--purple);
   text-decoration: none;
 }
 
-/*=============== LOGIN ===============*/
+a:hover {
+  text-decoration: underline;
+}
+
 .login {
-  position: relative;
-  height: 100vh;
   display: grid;
+  min-height: 100vh;
   align-items: center;
+  justify-items: center;
+  padding: 1.5rem;
 }
 
 .login__form {
   position: relative;
-  margin-inline: 1.5rem;
-  background-color: hsla(0, 0%, 100%, 0.01);
-  border: 2px solid hsla(0, 0%, 100%, 0.7);
-  padding: 2.5rem 1rem;
-  color: var(--white-color);
-  border-radius: 1rem;
-  backdrop-filter: blur(16px);
+  width: min(420px, 100%);
+  padding: 2.5rem;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid rgba(228, 227, 238, 0.8);
+  border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(49, 43, 99, 0.09);
 }
 
 .login__title {
-  text-align: center;
+  margin-bottom: 1.5rem;
+  font-family: var(--heading-font);
   font-size: var(--h1-font-size);
-  margin-bottom: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  text-align: center;
 }
 
 .login__inputs,
@@ -69,7 +79,7 @@ a {
 }
 
 .login__inputs {
-  row-gap: 1.25rem;
+  row-gap: 1rem;
   margin-bottom: 1rem;
 }
 
@@ -77,46 +87,54 @@ a {
   grid-template-columns: 1fr max-content;
   column-gap: 0.75rem;
   align-items: center;
-  border: 2px solid hsla(0, 0%, 100%, 0.7);
-  padding-inline: 1.25rem;
-  border-radius: 4rem;
+  padding-inline: 1rem;
+  background: #fafafd;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.login__box:focus-within {
+  border-color: #c9c3fb;
+  box-shadow: 0 0 0 3px rgba(118, 103, 232, 0.08);
 }
 
 .login__input,
 .login__button {
-  border: none;
-  outline: none;
+  border: 0;
+  outline: 0;
 }
 
 .login__input {
   width: 100%;
-  background: none;
-  color: var(--white-color);
-  padding-block: 1rem;
+  padding-block: 0.9rem;
+  color: var(--ink);
+  background: transparent;
 }
 
 .login__input::placeholder {
-  color: var(--white-color);
+  color: #a4a3b2;
 }
 
 .login__input:autofill,
 .login__input:-webkit-autofill,
 .login__input:-webkit-autofill:hover,
 .login__input:-webkit-autofill:focus {
-  -webkit-text-fill-color: var(--white-color);
-  caret-color: var(--white-color);
-  box-shadow: 0 0 0 1000px hsl(240, 20%, 15%) inset;
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  box-shadow: 0 0 0 1000px #fafafd inset;
 }
 
 .login__box i {
-  font-size: 1.25rem;
+  color: var(--muted);
+  font-size: 1.15rem;
 }
 
 .login__check,
 .login__check-box {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
 }
 
 .login__check {
@@ -131,53 +149,80 @@ a {
 .login__check-input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--white-color);
-}
-
-.login__forgot {
-  color: var(--white-color);
-}
-
-.login__forgot:hover {
-  text-decoration: underline;
+  accent-color: var(--purple);
 }
 
 .login__button {
   width: 100%;
-  padding: 1rem;
+  padding: 0.9rem 1rem;
   margin-bottom: 1rem;
-  background-color: var(--white-color);
-  border-radius: 4rem;
-  color: var(--black-color);
-  font-weight: 500;
+  color: var(--white-color);
+  background: var(--purple);
+  border-radius: 12px;
+  box-shadow: 0 4px 9px rgba(118, 103, 232, 0.2);
+  font-weight: 600;
   cursor: pointer;
+  transition: transform 150ms ease, background 150ms ease;
+}
+
+.login__button:hover {
+  background: #6758d8;
+  transform: translateY(-1px);
+}
+
+.login__button:focus-visible {
+  outline: 3px solid rgba(118, 103, 232, 0.3);
+  outline-offset: 3px;
+}
+
+.login__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
 }
 
 .login__register {
+  color: #77768a;
   font-size: var(--small-font-size);
   text-align: center;
 }
 
 .login__register a {
-  color: var(--white-color);
-  font-weight: 500;
+  color: var(--purple);
+  font-weight: 600;
 }
 
-.login__register a:hover {
-  text-decoration: underline;
+.login__description {
+  margin-bottom: 1.25rem;
+  color: var(--muted);
+  font-size: var(--small-font-size);
+  text-align: center;
 }
 
-/*=============== BREAKPOINTS ===============*/
-/* For medium devices */
-@media screen and (min-width: 576px) {
+.login__field-label {
+  display: block;
+  margin: 0 0 0.35rem 0.2rem;
+  color: #58576b;
+  font-size: var(--small-font-size);
+}
+
+.login__box--single {
+  grid-template-columns: 1fr;
+}
+
+.login__message {
+  margin-top: 1rem;
+  color: #c65b65;
+  font-size: var(--small-font-size);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
   .login {
-    justify-content: center;
+    padding: 1rem;
   }
+
   .login__form {
-    width: 420px;
-    padding-inline: 2.5rem;
-  }
-  .login__title {
-    margin-bottom: 2rem;
+    padding: 2rem 1.5rem;
   }
 }

@@ -1,9 +1,11 @@
 import ChatMessage from "../models/chatMessageModel.js";
+import { broadcastMessage } from "../config/chatSocket.js";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
 const serializeMessage = (record, userId) => ({
   id: record.id,
+  conversationId: null,
   userId: record.userId,
   senderName: record.sender?.name,
   message: record.message,
@@ -20,7 +22,6 @@ const listMessages = async (req, res) => {
         ["createdAt", "DESC"],
         ["id", "DESC"],
       ],
-      limit: 100,
     });
 
     return res.json({
@@ -58,6 +59,7 @@ const createMessage = async (req, res) => {
       message,
     });
     await record.reload({ include: [{ association: "sender", attributes: ["name"] }] });
+    broadcastMessage(record);
 
     return res.status(201).json({
       success: true,

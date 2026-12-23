@@ -1,11 +1,14 @@
 import "dotenv/config";
 import express from "express";
+import { createServer } from "node:http";
 import path from "path";
 import { fileURLToPath } from "url";
 import sequelize from "./config/database.js";
+import { attachChatSocket } from "./config/chatSocket.js";
 import userRoutes from "./routes/userRoute.js";
 
 const app = express();
+const server = createServer(app);
 const port = process.env.PORT;
 
 //Middlewares
@@ -17,6 +20,7 @@ const __dirname = path.dirname(__filename);
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use("/api", userRoutes);
+attachChatSocket(server);
 
 const connection = async () => {
   try {
@@ -26,7 +30,7 @@ const connection = async () => {
     await sequelize.sync();
     console.log("Database tables are ready.");
 
-    app.listen(port, () => {
+    server.listen(port, () => {
       console.log(`Server is listening on port http://localhost:${port}`);
     });
   } catch (error) {

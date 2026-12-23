@@ -7,6 +7,15 @@ import {
   verifyOTP,
 } from "../controllers/userController.js";
 import { createMessage, listMessages } from "../controllers/chatController.js";
+import {
+  createConversation,
+  createDirectMessage,
+  getUnreadConversations,
+  listConversations,
+  listDirectMessages,
+  listUsers,
+  markConversationRead,
+} from "../controllers/conversationController.js";
 import authenticateToken from "../middlewares/authenticateToken.js";
 
 const router = express.Router();
@@ -18,5 +27,20 @@ router.post("/verify-otp", verifyOTP);
 router.post("/reset-password", resetPassword);
 router.get("/messages", authenticateToken, listMessages);
 router.post("/messages", authenticateToken, createMessage);
+router.get("/users", authenticateToken, listUsers);
+router.get("/unread", authenticateToken, getUnreadConversations);
+router.post("/read-state", authenticateToken, markConversationRead);
+router.get("/conversations", authenticateToken, listConversations);
+router.post("/conversations", authenticateToken, createConversation);
+router.get(
+  "/conversations/:conversationId/messages",
+  authenticateToken,
+  listDirectMessages,
+);
+router.post(
+  "/conversations/:conversationId/messages",
+  authenticateToken,
+  createDirectMessage,
+);
 
 export default router;
