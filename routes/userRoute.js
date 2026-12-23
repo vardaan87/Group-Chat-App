@@ -24,7 +24,7 @@ import {
   verifyEmailChange,
 } from "../controllers/profileController.js";
 import authenticateToken from "../middlewares/authenticateToken.js";
-import { createGroup, createGroupMessage, listGroupMessages, listGroups } from "../controllers/groupController.js";
+import { addGroupMembers, createGroup, createGroupMessage, deleteGroup, leaveGroup, listGroupMembers, listGroupMessages, listGroups, removeGroupMember } from "../controllers/groupController.js";
 
 const router = express.Router();
 
@@ -57,6 +57,11 @@ router.post(
 );
 router.get("/groups", authenticateToken, listGroups);
 router.post("/groups", authenticateToken, createGroup);
+router.delete("/groups/:groupId", authenticateToken, deleteGroup);
+router.post("/groups/:groupId/members", authenticateToken, addGroupMembers);
+router.post("/groups/:groupId/leave", authenticateToken, leaveGroup);
+router.get("/groups/:groupId/members", authenticateToken, listGroupMembers);
+router.delete("/groups/:groupId/members/:userId", authenticateToken, removeGroupMember);
 router.get("/groups/:groupId/messages", authenticateToken, listGroupMessages);
 router.post("/groups/:groupId/messages", authenticateToken, createGroupMessage);
 

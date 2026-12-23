@@ -17,12 +17,28 @@ const closeNewChatButton = document.querySelector("#close-new-chat");
 const userSearch = document.querySelector("#user-search");
 const userSearchStatus = document.querySelector("#user-search-status");
 const userResults = document.querySelector("#user-results");
+const newChatTitle = document.querySelector("#new-chat-title");
+const newChatDescription = newChatTitle.parentElement.querySelector("p");
 const createGroupButton = document.querySelector("#create-group-button");
 const groupCreateForm = document.querySelector("#group-create-form");
 const groupNameInput = document.querySelector("#group-name");
+const groupNameLabel = document.querySelector(".group-create-form__name");
+const groupSubmitButton = groupCreateForm.querySelector('button[type="submit"]');
+const groupMenu = document.querySelector("#group-menu");
+const groupMenuTrigger = document.querySelector("#group-menu-trigger");
+const groupMenuPanel = document.querySelector("#group-menu-panel");
+const addGroupPeopleButton = document.querySelector("#add-group-people-button");
+const leaveGroupButton = document.querySelector("#leave-group-button");
 const conversationTitle = document.querySelector("#conversation-title");
 const conversationSubtitle = document.querySelector("#conversation-subtitle");
 const conversationAvatar = document.querySelector("#conversation-avatar");
+const membersDialog = document.querySelector("#members-dialog");
+const closeMembersDialog = document.querySelector("#close-members-dialog");
+const membersDialogTitle = document.querySelector("#members-dialog-title");
+const membersDialogSubtitle = document.querySelector("#members-dialog-subtitle");
+const membersDialogStatus = document.querySelector("#members-dialog-status");
+const membersList = document.querySelector("#members-list");
+const deleteGroupButton = document.querySelector("#delete-group-button");
 const conversationIntro = document.querySelector("#conversation-intro");
 const conversationIntroTitle = document.querySelector(
   "#conversation-intro-title",
@@ -71,8 +87,10 @@ let messages = [];
 let conversations = [];
 let availableUsers = [];
 let groups = [];
+const unreadGroupIds = new Set();
 const selectedGroupMemberIds = new Set();
 let groupSelectionMode = false;
+let addPeopleMode = false;
 let activeConversationId = null;
 let activeGroupId = null;
 let hasActiveConversation = false;
@@ -387,10 +405,24 @@ const renderGroups = () => {
     titleLine.className = "chat-preview__line";
     const title = document.createElement("strong");
     title.textContent = group.name;
-    titleLine.appendChild(title);
+    const unreadDot = document.createElement("span");
+    unreadDot.className = "unread-dot";
+    unreadDot.setAttribute("role", "img");
+    unreadDot.setAttribute("aria-label", "Unread messages");
+    unreadDot.hidden = !unreadGroupIds.has(group.id);
+    const time = document.createElement("time");
+    if (group.updatedAt) time.textContent = formatTime(new Date(group.updatedAt));
+    titleLine.append(title, unreadDot, time);
     const subtitle = document.createElement("span");
     subtitle.className = "chat-preview__line chat-preview__message";
-    subtitle.textContent = "Group chat";
+    if (group.lastMessage) {
+      const sender = group.lastMessage.isMine
+        ? "You"
+        : group.lastMessage.senderName || "Group member";
+      subtitle.textContent = `${sender}: ${group.lastMessage.message}`;
+    } else {
+      subtitle.textContent = "Group chat";
+    }
     copy.append(titleLine, subtitle);
     link.append(avatar, copy);
     link.addEventListener("click", (event) => {
@@ -411,7 +443,12 @@ const upsertGroup = (group) => {
 const loadGroups = async () => {
   try {
     const response = await axios.get("/api/groups", requestConfig);
-    groups = response.data.data;
+    const loadedGroups = response.data.data;
+    const loadedGroupIds = new Set(loadedGroups.map((group) => group.id));
+    groups = [
+      ...groups.filter((group) => !loadedGroupIds.has(group.id)),
+      ...loadedGroups,
+    ];
     renderGroups();
     if (chatSocket?.connected) groups.forEach((group) => chatSocket.emit("group:join", { groupId: group.id }));
   } catch (error) {
@@ -626,6 +663,7 @@ const markConversationRead = async (conversationId) => {
 };
 
 const openConversation = (conversation) => {
+  if (membersDialog.open) membersDialog.close();
   if (activeGroupId !== null) chatSocket?.emit("group:leave", { groupId: activeGroupId });
   const previousConversationId = activeConversationId;
   if (previousConversationId !== null && previousConversationId !== conversation?.id) {
@@ -643,6 +681,7 @@ const openConversation = (conversation) => {
   setProfileMenuOpen(false);
   activeConversationId = conversation ? conversation.id : null;
   activeGroupId = null;
+  groupMenu.hidden = true;
   setUnreadIndicator(activeConversationId, false);
   groupChatLink.classList.toggle("chat-preview--active", !conversation);
   if (conversation) {
@@ -650,6 +689,9 @@ const openConversation = (conversation) => {
     conversationTitle.textContent = conversation.otherUser.name;
     conversationSubtitle.textContent = "Private one-to-one conversation";
     conversationAvatar.className = "avatar avatar--lilac avatar--header";
+    conversationAvatar.setAttribute("role", "img");
+    conversationAvatar.removeAttribute("tabindex");
+    conversationAvatar.setAttribute("aria-label", `${conversation.otherUser.name}'s avatar`);
     conversationAvatar.textContent = makeInitials(conversation.otherUser.name);
     conversationIntro.hidden = true;
     conversationSection.setAttribute(
@@ -662,6 +704,9 @@ const openConversation = (conversation) => {
     conversationSubtitle.textContent = "Group conversation";
     conversationAvatar.className =
       "avatar avatar--group avatar--peach avatar--header";
+    conversationAvatar.setAttribute("role", "img");
+    conversationAvatar.removeAttribute("tabindex");
+    conversationAvatar.setAttribute("aria-label", "Group avatar");
     conversationAvatar.textContent = "";
     const groupIcon = document.createElement("i");
     groupIcon.className = "ri-group-line";
@@ -695,9 +740,15 @@ const openConversation = (conversation) => {
 };
 
 const openGroup = (group) => {
+  if (membersDialog.open) membersDialog.close();
   if (activeGroupId !== null && activeGroupId !== group.id) chatSocket?.emit("group:leave", { groupId: activeGroupId });
   activeConversationId = null;
   activeGroupId = group.id;
+  groupMenu.hidden = false;
+  deleteGroupButton.hidden = Number(group.createdBy) !== Number(currentUserId);
+  groupMenuPanel.hidden = true;
+  groupMenuTrigger.setAttribute("aria-expanded", "false");
+  unreadGroupIds.delete(group.id);
   hasActiveConversation = true;
   conversationEmptyState.hidden = true;
   profilePage.hidden = true;
@@ -707,6 +758,9 @@ const openGroup = (group) => {
   conversationSubtitle.textContent = "Group conversation";
   conversationAvatar.className = "avatar avatar--group avatar--peach avatar--header";
   conversationAvatar.innerHTML = '<i class="ri-group-line" aria-hidden="true"></i>';
+  conversationAvatar.setAttribute("role", "button");
+  conversationAvatar.tabIndex = 0;
+  conversationAvatar.setAttribute("aria-label", `View members of ${group.name}`);
   conversationIntro.hidden = true;
   memberStack.hidden = true;
   conversationSection.setAttribute("aria-label", `${group.name} group conversation`);
@@ -716,6 +770,94 @@ const openGroup = (group) => {
   messages = [];
   displayMessages();
   loadMessages();
+};
+
+const loadGroupMembers = async () => {
+  const group = groups.find((item) => item.id === activeGroupId);
+  if (!group) return;
+  membersDialog.showModal();
+  membersDialogTitle.textContent = `${group.name} members`;
+  membersDialogSubtitle.textContent = "Loading members…";
+  membersDialogStatus.textContent = "";
+  membersList.textContent = "";
+  try {
+    const response = await axios.get(`/api/groups/${group.id}/members`, requestConfig);
+    if (activeGroupId !== group.id || !membersDialog.open) return;
+    const { members, createdBy } = response.data.data;
+    membersDialogSubtitle.textContent = `${members.length} ${members.length === 1 ? "member" : "members"}`;
+    membersList.textContent = "";
+    for (const member of members) {
+      const row = document.createElement("div");
+      row.className = "member-row";
+      const avatar = document.createElement("span");
+      avatar.className = "user-result__avatar";
+      avatar.textContent = makeInitials(member.name);
+      const details = document.createElement("span");
+      details.className = "member-row__details";
+      const name = document.createElement("strong");
+      name.textContent = member.name;
+      if (Number(member.id) === Number(createdBy)) {
+        const badge = document.createElement("span");
+        badge.className = "member-row__creator-badge";
+        badge.textContent = "Group creator";
+        details.append(name, badge);
+      } else {
+        details.appendChild(name);
+      }
+      const email = document.createElement("span");
+      email.textContent = member.email;
+      details.appendChild(email);
+      row.append(avatar, details);
+      if (Number(createdBy) === Number(currentUserId) && Number(member.id) !== Number(createdBy)) {
+        const actions = document.createElement("div");
+        actions.className = "member-row__actions";
+        const menuButton = document.createElement("button");
+        menuButton.className = "icon-button member-row__menu-button";
+        menuButton.type = "button";
+        menuButton.setAttribute("aria-label", `Actions for ${member.name}`);
+        menuButton.setAttribute("aria-expanded", "false");
+        menuButton.innerHTML = '<i class="ri-more-2-fill" aria-hidden="true"></i>';
+        const menu = document.createElement("div");
+        menu.className = "member-row__menu";
+        menu.hidden = true;
+        const removeButton = document.createElement("button");
+        removeButton.className = "member-row__remove";
+        removeButton.type = "button";
+        removeButton.textContent = "Remove from group";
+        menuButton.addEventListener("click", () => {
+          const open = menu.hidden;
+          for (const otherMenu of membersList.querySelectorAll(".member-row__menu")) {
+            otherMenu.hidden = true;
+            otherMenu.previousElementSibling.setAttribute("aria-expanded", "false");
+          }
+          menu.hidden = !open;
+          menuButton.setAttribute("aria-expanded", String(open));
+        });
+        removeButton.addEventListener("click", async () => {
+          if (!window.confirm(`Remove ${member.name} from “${group.name}”?`)) return;
+          removeButton.disabled = true;
+          try {
+            await axios.delete(`/api/groups/${group.id}/members/${member.id}`, requestConfig);
+            row.remove();
+            const remaining = membersList.querySelectorAll(".member-row").length;
+            membersDialogSubtitle.textContent = `${remaining} ${remaining === 1 ? "member" : "members"}`;
+            membersDialogStatus.textContent = `${member.name} was removed from the group.`;
+          } catch (error) {
+            membersDialogStatus.textContent = error.response?.data?.message || "Unable to remove this member.";
+          } finally {
+            removeButton.disabled = false;
+          }
+        });
+        menu.appendChild(removeButton);
+        actions.append(menuButton, menu);
+        row.appendChild(actions);
+      }
+      membersList.appendChild(row);
+    }
+  } catch (error) {
+    membersDialogSubtitle.textContent = "";
+    membersDialogStatus.textContent = error.response?.data?.message || "Unable to load group members.";
+  }
 };
 
 const renderUserResults = () => {
@@ -778,7 +920,15 @@ const renderUserResults = () => {
 
 const openNewChatDialog = async () => {
   newChatDialog.showModal();
+  newChatTitle.textContent = "Start a conversation";
+  newChatDescription.textContent = "Choose someone to message privately.";
+  addPeopleMode = false;
+  createGroupButton.hidden = false;
   groupCreateForm.hidden = true;
+  groupNameLabel.hidden = false;
+  groupNameInput.hidden = false;
+  groupNameInput.required = true;
+  groupSubmitButton.textContent = "Create group";
   groupSelectionMode = false;
   selectedGroupMemberIds.clear();
   createGroupButton.textContent = "+ New group";
@@ -881,6 +1031,22 @@ const handleIncomingSocketMessage = (incomingMessage) => {
 
 const handleIncomingGroupMessage = (incomingMessage) => {
   const message = { ...incomingMessage, isMine: incomingMessage.userId === currentUserId };
+  const group = groups.find((item) => item.id === message.groupId);
+  if (group) {
+    group.lastMessage = message;
+    group.updatedAt = message.createdAt;
+    if (activeGroupId === message.groupId) {
+      unreadGroupIds.delete(message.groupId);
+    } else if (!message.isMine) {
+      unreadGroupIds.add(message.groupId);
+      showAppNotice(
+        `New message in ${group.name} from ${
+          message.senderName || "a group member"
+        }`,
+      );
+    }
+    renderGroups();
+  }
   if (activeGroupId === message.groupId) {
     mergeMessages([message]);
   }
@@ -904,6 +1070,8 @@ const connectChatSocket = () => {
 
   chatSocket.on("chat:authenticated", ({ userId }) => {
     currentUserId = userId;
+    const activeGroup = groups.find((group) => group.id === activeGroupId);
+    deleteGroupButton.hidden = !activeGroup || Number(activeGroup.createdBy) !== Number(currentUserId);
     if (hasAuthenticatedChatSocket) {
       loadMessages();
       loadConversations();
@@ -926,6 +1094,20 @@ const connectChatSocket = () => {
       }
       if (activeGroupId === group.id) loadMessages();
     });
+  });
+  chatSocket.on("group:removed", ({ groupId }) => {
+    groups = groups.filter((group) => group.id !== groupId);
+    renderGroups();
+    if (activeGroupId === groupId) {
+      if (membersDialog.open) membersDialog.close();
+      openConversation(null);
+    }
+  });
+  chatSocket.on("group:updated", (group) => {
+    upsertGroup(group);
+    if (activeGroupId === group.id) {
+      deleteGroupButton.hidden = Number(group.createdBy) !== Number(currentUserId);
+    }
   });
 
   chatSocket.on("connect_error", (error) => {
@@ -1136,6 +1318,10 @@ emojiPickerElement.addEventListener("emoji-click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  if (!groupMenu.hidden && !groupMenu.contains(event.target)) {
+    groupMenuPanel.hidden = true;
+    groupMenuTrigger.setAttribute("aria-expanded", "false");
+  }
   if (!emojiPicker.hidden && !emojiPicker.contains(event.target) && !emojiButton.contains(event.target)) {
     emojiPicker.hidden = true;
     emojiButton.setAttribute("aria-expanded", "false");
@@ -1162,17 +1348,104 @@ groupChatLink.addEventListener("click", (event) => {
   openConversation(null);
 });
 
+conversationAvatar.addEventListener("click", () => {
+  if (activeGroupId !== null) loadGroupMembers();
+});
+conversationAvatar.addEventListener("keydown", (event) => {
+  if (activeGroupId !== null && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    loadGroupMembers();
+  }
+});
+closeMembersDialog.addEventListener("click", () => membersDialog.close());
+
 newChatButton.addEventListener("click", openNewChatDialog);
+groupMenuTrigger.addEventListener("click", () => {
+  const opening = groupMenuPanel.hidden;
+  groupMenuPanel.hidden = !opening;
+  groupMenuTrigger.setAttribute("aria-expanded", String(opening));
+});
+addGroupPeopleButton.addEventListener("click", async () => {
+  const activeGroup = groups.find((group) => group.id === activeGroupId);
+  if (!activeGroup) return;
+  groupMenuPanel.hidden = true;
+  groupMenuTrigger.setAttribute("aria-expanded", "false");
+  addPeopleMode = true;
+  newChatDialog.showModal();
+  newChatTitle.textContent = "Add people";
+  newChatDescription.textContent = `Choose people to add to ${activeGroup.name}.`;
+  groupCreateForm.hidden = false;
+  groupSelectionMode = true;
+  selectedGroupMemberIds.clear();
+  groupNameLabel.hidden = true;
+  groupNameInput.hidden = true;
+  groupNameInput.required = false;
+  groupSubmitButton.textContent = "Add people";
+  createGroupButton.hidden = true;
+  userSearch.hidden = false;
+  userResults.hidden = false;
+  userSearch.value = "";
+  userSearchStatus.textContent = "Choose people to add to this group.";
+  userResults.textContent = "";
+  try {
+    const response = await axios.get("/api/users", requestConfig);
+    availableUsers = response.data.data;
+    renderUserResults();
+    userSearch.focus();
+  } catch (error) {
+    handleError(error, userSearchStatus);
+  }
+});
 createGroupButton.addEventListener("click", () => {
   groupCreateForm.hidden = !groupCreateForm.hidden;
   groupSelectionMode = !groupCreateForm.hidden;
   selectedGroupMemberIds.clear();
   createGroupButton.textContent = groupSelectionMode ? "Back to private chat" : "+ New group";
+  newChatTitle.textContent = groupSelectionMode ? "Create a group" : "Start a conversation";
+  newChatDescription.textContent = groupSelectionMode
+    ? "Name your group and choose who to add."
+    : "Choose someone to message privately.";
   userResults.hidden = false;
   userSearch.hidden = false;
   userSearchStatus.textContent = groupSelectionMode ? "Select members for your group." : "";
   renderUserResults();
   if (!groupCreateForm.hidden) groupNameInput.focus();
+});
+deleteGroupButton.addEventListener("click", async () => {
+  const group = groups.find((item) => item.id === activeGroupId);
+  if (!group || Number(group.createdBy) !== Number(currentUserId)) return;
+  if (!window.confirm(`Delete “${group.name}” and all of its messages? This cannot be undone.`)) return;
+  deleteGroupButton.disabled = true;
+  try {
+    await axios.delete(`/api/groups/${group.id}`, requestConfig);
+    groups = groups.filter((item) => item.id !== group.id);
+    renderGroups();
+    openConversation(null);
+  } catch (error) {
+    handleError(error);
+  } finally {
+    deleteGroupButton.disabled = false;
+  }
+});
+leaveGroupButton.addEventListener("click", async () => {
+  const group = groups.find((item) => item.id === activeGroupId);
+  if (!group) return;
+  const isCreator = Number(group.createdBy) === Number(currentUserId);
+  const confirmation = isCreator
+    ? `Leave “${group.name}”? Group ownership will pass to another member.`
+    : `Leave “${group.name}”? You will need to be added again to rejoin.`;
+  if (!window.confirm(confirmation)) return;
+  leaveGroupButton.disabled = true;
+  try {
+    await axios.post(`/api/groups/${group.id}/leave`, {}, requestConfig);
+    groups = groups.filter((item) => item.id !== group.id);
+    renderGroups();
+    openConversation(null);
+  } catch (error) {
+    handleError(error);
+  } finally {
+    leaveGroupButton.disabled = false;
+  }
 });
 groupCreateForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1182,14 +1455,36 @@ groupCreateForm.addEventListener("submit", async (event) => {
     return;
   }
   try {
+    if (addPeopleMode) {
+      const response = await axios.post(
+        `/api/groups/${activeGroupId}/members`,
+        { memberIds },
+        requestConfig,
+      );
+      upsertGroup(response.data.data.group);
+      const addedCount = response.data.data.addedMemberIds.length;
+      newChatDialog.close();
+      groupCreateForm.reset();
+      addPeopleMode = false;
+      groupSelectionMode = false;
+      selectedGroupMemberIds.clear();
+      createGroupButton.hidden = false;
+      showAppNotice(addedCount ? `Added ${addedCount} ${addedCount === 1 ? "person" : "people"} to the group` : "Those people are already in the group");
+      return;
+    }
     const response = await axios.post("/api/groups", { name: groupNameInput.value.trim(), memberIds }, requestConfig);
     upsertGroup(response.data.data);
     newChatDialog.close();
     groupCreateForm.reset();
     groupCreateForm.hidden = true;
     groupSelectionMode = false;
+    addPeopleMode = false;
     selectedGroupMemberIds.clear();
     createGroupButton.textContent = "+ New group";
+    createGroupButton.hidden = false;
+    groupNameLabel.hidden = false;
+    groupNameInput.hidden = false;
+  groupNameInput.required = true;
     userSearch.hidden = false;
     userResults.hidden = false;
     openGroup(response.data.data);

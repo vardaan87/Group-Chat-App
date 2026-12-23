@@ -5,9 +5,13 @@ import {
   createDirectMessage,
 } from "../../services/chatMessageService.js";
 import { broadcastMessage } from "./chat.js";
-import ChatGroupMember from "../../models/chatGroupMemberModel.js";
 import ChatGroupMessage from "../../models/chatGroupMessageModel.js";
-import { groupRoom, isMember } from "../../controllers/groupController.js";
+import {
+  broadcastGroupMessage,
+  getGroupMemberUserIds,
+  groupRoom,
+  isMember,
+} from "../../controllers/groupController.js";
 
 let personalChatServer;
 
@@ -178,10 +182,11 @@ const registerPersonalChatHandlers = (socket) => {
         respond({ success: false, message: "Group not found", status: 404 });
         return;
       }
+      const memberUserIds = await getGroupMemberUserIds(groupId);
       const record = await ChatGroupMessage.create({ groupId, userId, message });
       await record.reload({ include: [{ association: "sender", attributes: ["name"] }] });
       const data = { id: record.id, groupId, userId, senderName: record.sender?.name, message, createdAt: record.createdAt };
-      personalChatServer?.to(groupRoom(groupId)).emit("group:message", data);
+      broadcastGroupMessage(personalChatServer, groupId, memberUserIds, data);
       respond({ success: true, data: { ...data, isMine: true } });
     } catch (error) {
       console.error("Unable to send group message over Socket.IO:", error);

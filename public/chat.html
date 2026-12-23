@@ -155,6 +155,20 @@
         </div>
       </dialog>
 
+      <dialog class="members-dialog" id="members-dialog" aria-labelledby="members-dialog-title">
+        <div class="members-dialog__content">
+          <div class="members-dialog__header">
+            <div>
+              <h2 id="members-dialog-title">Group members</h2>
+              <p id="members-dialog-subtitle"></p>
+            </div>
+            <button class="icon-button" id="close-members-dialog" type="button" aria-label="Close members"><i class="ri-close-line" aria-hidden="true"></i></button>
+          </div>
+          <p class="members-dialog__status" id="members-dialog-status" role="status" aria-live="polite"></p>
+          <div class="members-list" id="members-list"></div>
+        </div>
+      </dialog>
+
       <section
         class="conversation"
         id="conversation"
@@ -166,6 +180,9 @@
             <span
               class="avatar avatar--group avatar--peach avatar--header"
               id="conversation-avatar"
+              role="button"
+              tabindex="0"
+              aria-label="View group members"
             ><i class="ri-group-line" aria-hidden="true"></i></span>
             <div>
               <h1 id="conversation-title">The Sunday Club</h1>
@@ -198,7 +215,14 @@
             >
               <i class="ri-user-line"></i>
             </button>
-            <button class="icon-button" type="button" aria-label="More conversation options"><i class="ri-more-2-fill"></i></button>
+            <div class="group-menu" id="group-menu" hidden>
+              <button class="icon-button" id="group-menu-trigger" type="button" aria-label="Group options" aria-expanded="false" aria-controls="group-menu-panel"><i class="ri-more-2-fill" aria-hidden="true"></i></button>
+              <div class="group-menu__panel" id="group-menu-panel" role="menu" hidden>
+                <button class="group-menu__item" id="add-group-people-button" type="button" role="menuitem"><i class="ri-user-add-line" aria-hidden="true"></i><span>Add people</span></button>
+                <button class="group-menu__item" id="leave-group-button" type="button" role="menuitem"><i class="ri-logout-box-r-line" aria-hidden="true"></i><span>Leave group</span></button>
+                <button class="group-menu__item group-menu__item--danger" id="delete-group-button" type="button" role="menuitem"><i class="ri-delete-bin-line" aria-hidden="true"></i><span>Delete group</span></button>
+              </div>
+            </div>
           </div>
         </header>
 
