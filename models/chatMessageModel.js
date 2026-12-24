@@ -15,7 +15,10 @@ const ChatMessage = sequelize.define(
     message: { type: DataTypes.TEXT, allowNull: false },
   },
   {
-    indexes: [{ fields: ["userId", "createdAt"] }],
+    indexes: [
+      { fields: ["userId", "createdAt"] },
+      { fields: ["createdAt"], name: "ChatMessages_created_at_archive_idx" },
+    ],
   },
 );
 

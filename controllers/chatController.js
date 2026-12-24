@@ -1,3 +1,4 @@
+import ArchivedChat from "../models/archivedChatModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
 import { broadcastMessage } from "../socket-io/index.js";
 import {
@@ -18,21 +19,26 @@ const serializeMessage = async (record, userId) => ({
 
 const listMessages = async (req, res) => {
   try {
-    const records = await ChatMessage.findAll({
-      attributes: ["id", "userId", "message", "createdAt"],
-      include: [{ association: "sender", attributes: ["name"] }],
-      order: [
-        ["createdAt", "DESC"],
-        ["id", "DESC"],
-      ],
-    });
+    const [activeRecords, archivedRecords] = await Promise.all([
+      ChatMessage.findAll({
+        attributes: ["id", "userId", "message", "createdAt"],
+        include: [{ association: "sender", attributes: ["name"] }],
+      }),
+      ArchivedChat.findAll({
+        attributes: ["id", "userId", "message", "createdAt"],
+        include: [{ association: "sender", attributes: ["name"] }],
+      }),
+    ]);
+    const records = [...activeRecords, ...archivedRecords].sort(
+      (first, second) =>
+        new Date(first.createdAt) - new Date(second.createdAt) ||
+        Number(first.id) - Number(second.id),
+    );
 
     return res.json({
       success: true,
       data: await Promise.all(
-        records
-          .reverse()
-          .map((record) => serializeMessage(record, req.user.id)),
+        records.map((record) => serializeMessage(record, req.user.id)),
       ),
     });
   } catch (error) {

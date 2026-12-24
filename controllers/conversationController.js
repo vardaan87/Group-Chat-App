@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 import sequelize from "../config/database.js";
+import ArchivedChat from "../models/archivedChatModel.js";
 import ChatConversation from "../models/chatConversationModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
 import ChatReadState from "../models/chatReadStateModel.js";
@@ -138,13 +139,21 @@ const getUnreadConversations = async (req, res) => {
       ]),
     );
 
-    const latestUnreadGroupMessage = await ChatMessage.findOne({
-      attributes: ["id"],
-      where: {
-        userId: { [Op.ne]: userId },
-        id: { [Op.gt]: readCursors.get(GROUP_CONVERSATION_KEY) || 0 },
-      },
-    });
+    const groupUnreadWhere = {
+      userId: { [Op.ne]: userId },
+      id: { [Op.gt]: readCursors.get(GROUP_CONVERSATION_KEY) || 0 },
+    };
+    const [latestUnreadGroupMessage, latestArchivedUnreadGroupMessage] =
+      await Promise.all([
+        ChatMessage.findOne({
+          attributes: ["id"],
+          where: groupUnreadWhere,
+        }),
+        ArchivedChat.findOne({
+          attributes: ["id"],
+          where: groupUnreadWhere,
+        }),
+      ]);
 
     const conversations = await ChatConversation.findAll({
       where: {
@@ -171,7 +180,9 @@ const getUnreadConversations = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        group: Boolean(latestUnreadGroupMessage),
+        group: Boolean(
+          latestUnreadGroupMessage || latestArchivedUnreadGroupMessage,
+        ),
         conversationIds: unreadDirectMessages.map(
           (message) => message.conversationId,
         ),
@@ -201,7 +212,15 @@ const markConversationRead = async (req, res) => {
 
   try {
     if (conversationId === null) {
-      latestMessageId = await ChatMessage.max("id");
+      const [activeLatestMessageId, archivedLatestMessageId] =
+        await Promise.all([
+          ChatMessage.max("id"),
+          ArchivedChat.max("id"),
+        ]);
+      latestMessageId = Math.max(
+        activeLatestMessageId || 0,
+        archivedLatestMessageId || 0,
+      );
     } else {
       const conversation = await findConversationForUser(
         conversationId,

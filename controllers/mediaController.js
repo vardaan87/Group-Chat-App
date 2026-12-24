@@ -3,6 +3,7 @@ import { Op } from "sequelize";
 import ChatConversation from "../models/chatConversationModel.js";
 import ChatGroupMessage from "../models/chatGroupMessageModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
+import ArchivedChat from "../models/archivedChatModel.js";
 import DirectMessage from "../models/directMessageModel.js";
 import { createDirectMessage } from "../services/chatMessageService.js";
 import {
@@ -290,9 +291,13 @@ const deleteMediaMessage = async (req, res) => {
       memberUserIds = [conversation.userOneId, conversation.userTwoId];
       target = { conversationId };
     } else {
-      record = await ChatMessage.findOne({
-        where: { id: messageId, userId },
-      });
+      record =
+        (await ChatMessage.findOne({
+          where: { id: messageId, userId },
+        })) ||
+        (await ArchivedChat.findOne({
+          where: { id: messageId, userId },
+        }));
       target = { conversationId: null };
     }
 
