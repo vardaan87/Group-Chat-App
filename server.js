@@ -27,7 +27,7 @@ const chatArchiveJob = CronJob.from({
     }
   },
   start: false,
-  timeZone: process.env.CHAT_ARCHIVE_TIME_ZONE || "UTC",
+  timeZone: process.env.CHAT_ARCHIVE_TIME_ZONE || "Asia/Kolkata",
   waitForCompletion: true,
 });
 

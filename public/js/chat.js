@@ -1483,7 +1483,9 @@ passwordForm.addEventListener("submit", async (event) => {
   }
 });
 
-messageInput.addEventListener("input", resizeInput);
+messageInput.addEventListener("input", () => {
+  resizeInput();
+});
 mediaButton.addEventListener("click", () => {
   attachmentMenu.hidden = !attachmentMenu.hidden;
   mediaButton.setAttribute("aria-expanded", String(!attachmentMenu.hidden));
