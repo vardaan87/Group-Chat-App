@@ -19,6 +19,41 @@ import {
 } from "./groupController.js";
 
 const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
+const getStorageErrorMessage = (error) => {
+  const code = error.name || error.Code;
+  const message = error.message || "";
+  if (
+    /Region not accepted|PermanentRedirect|AuthorizationHeaderMalformed/.test(
+      `${code} ${message}`,
+    )
+  ) {
+    return "S3 region mismatch. Set AWS_REGION to the exact region code shown in your bucket settings and restart the server.";
+  }
+  if (code === "NoSuchBucket" || /AWS_S3_BUCKET is not configured/.test(message)) {
+    return "The configured S3 bucket was not found. Check AWS_S3_BUCKET and the bucket name.";
+  }
+  if (
+    code === "AccessDenied" ||
+    error.$metadata?.httpStatusCode === 403
+  ) {
+    return "S3 denied this upload. Check that the server's IAM credentials allow s3:PutObject for the bucket's chat-media/ prefix.";
+  }
+  if (
+    code === "InvalidAccessKeyId" ||
+    code === "SignatureDoesNotMatch" ||
+    code === "CredentialsProviderError"
+  ) {
+    return "AWS credentials were rejected. Check the server's AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.";
+  }
+  if (/AWS_REGION is not configured/.test(message)) {
+    return "Set AWS_REGION to the exact region code shown in your S3 bucket settings, then restart the server.";
+  }
+  if (/Timeout|Networking|ECONNRESET|ETIMEDOUT/.test(`${code} ${message}`)) {
+    return "The connection to S3 failed temporarily. Please retry the upload.";
+  }
+  return "S3 could not store this file. Check the server logs and AWS bucket configuration.";
+};
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -119,6 +154,15 @@ const uploadMedia = async (req, res) => {
   let mediaMessagePersisted = false;
   try {
     media = await uploadChatMedia(req.file, caption);
+  } catch (error) {
+    console.error("Unable to upload media to S3:", error);
+    return res.status(502).json({
+      success: false,
+      message: getStorageErrorMessage(error),
+    });
+  }
+
+  try {
     const storedMessage = encodeMediaMessage(media);
     if (storedMessage.length > 2000) {
       await deleteChatMedia(media.key);
@@ -194,7 +238,9 @@ const uploadMedia = async (req, res) => {
     console.error("Unable to upload and share media:", error);
     return res.status(500).json({
       success: false,
-      message: "Unable to upload and share this file",
+      message: /CHAT_MEDIA_SIGNING_KEY/.test(error.message || "")
+        ? "Set a persistent CHAT_MEDIA_SIGNING_KEY with at least 32 characters, then restart the server."
+        : "Unable to upload and share this file",
     });
   }
 };

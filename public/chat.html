@@ -247,12 +247,27 @@
           <div class="emoji-picker" id="emoji-picker" hidden>
             <emoji-picker class="light"></emoji-picker>
           </div>
+          <div
+            class="attachment-menu"
+            id="attachment-menu"
+            role="menu"
+            aria-label="Choose attachment type"
+            hidden
+          >
+            <button type="button" role="menuitem" data-media-kind="image">Image</button>
+            <button type="button" role="menuitem" data-media-kind="video">Video</button>
+            <button type="button" role="menuitem" data-media-kind="file">File</button>
+          </div>
           <div class="composer__box">
             <input id="media-input" type="file" hidden />
-            <button class="icon-button composer__action" id="media-button" type="button" aria-label="Add attachment"><i class="ri-attachment-2"></i></button>
+            <button class="icon-button composer__action" id="media-button" type="button" aria-label="Add attachment" aria-haspopup="menu" aria-expanded="false" aria-controls="attachment-menu"><i class="ri-attachment-2"></i></button>
             <textarea id="message-input" rows="1" maxlength="2000" placeholder="Write a message..." aria-label="Write a message"></textarea>
             <button class="icon-button composer__emoji" id="emoji-button" type="button" aria-label="Add emoji" aria-expanded="false" aria-controls="emoji-picker"><i class="ri-emotion-happy-line"></i></button>
             <button class="send-button" type="submit" aria-label="Send message"><i class="ri-arrow-up-line"></i></button>
+          </div>
+          <div class="media-upload-progress" id="media-upload-progress" hidden>
+            <span id="media-upload-status" role="status" aria-live="polite"></span>
+            <progress id="media-upload-bar" max="100" value="0" aria-label="Media upload progress"></progress>
           </div>
           <p class="composer__error" id="composer-error" role="status" aria-live="polite"></p>
           <p class="composer__hint"><kbd>Enter</kbd> to send <span>·</span> <kbd>Shift + Enter</kbd> for a new line</p>

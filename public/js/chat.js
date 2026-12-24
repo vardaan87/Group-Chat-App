@@ -6,6 +6,10 @@ const messageError = document.querySelector("#composer-error");
 const sendButton = messageForm.querySelector('button[type="submit"]');
 const mediaButton = document.querySelector("#media-button");
 const mediaInput = document.querySelector("#media-input");
+const attachmentMenu = document.querySelector("#attachment-menu");
+const mediaUploadProgress = document.querySelector("#media-upload-progress");
+const mediaUploadStatus = document.querySelector("#media-upload-status");
+const mediaUploadBar = document.querySelector("#media-upload-bar");
 const emojiButton = document.querySelector("#emoji-button");
 const emojiPicker = document.querySelector("#emoji-picker");
 const emojiPickerElement = emojiPicker.querySelector("emoji-picker");
@@ -312,6 +316,8 @@ const makeMessageRow = (message) => {
       bubble.appendChild(caption);
     }
 
+    const attachment = document.createElement("div");
+    attachment.className = "media-attachment";
     if (message.media.contentType.startsWith("image/")) {
       const link = document.createElement("a");
       link.href = message.media.url;
@@ -325,7 +331,7 @@ const makeMessageRow = (message) => {
       image.loading = "lazy";
       image.decoding = "async";
       link.appendChild(image);
-      bubble.appendChild(link);
+      attachment.appendChild(link);
     } else if (message.media.contentType.startsWith("video/")) {
       const video = document.createElement("video");
       video.className = "message-media-video";
@@ -336,7 +342,7 @@ const makeMessageRow = (message) => {
       source.src = message.media.url;
       source.type = message.media.contentType;
       video.appendChild(source);
-      bubble.appendChild(video);
+      attachment.appendChild(video);
     } else {
       const link = document.createElement("a");
       link.className = "message-media-file";
@@ -344,23 +350,52 @@ const makeMessageRow = (message) => {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = message.media.name;
-      bubble.appendChild(link);
+      attachment.appendChild(link);
     }
 
     if (isMine) {
+      attachment.tabIndex = -1;
+      const actions = document.createElement("div");
+      actions.className = "media-actions";
+
+      const menu = document.createElement("div");
+      menu.className = "media-actions__menu";
+      menu.setAttribute("role", "menu");
+      menu.hidden = true;
       const deleteButton = document.createElement("button");
-      deleteButton.className = "message-media-delete";
+      deleteButton.className = "media-actions__delete";
       deleteButton.type = "button";
+      deleteButton.setAttribute("role", "menuitem");
       deleteButton.setAttribute(
         "aria-label",
         `Remove ${message.media.name} from chat`,
       );
-      deleteButton.textContent = "Remove from chat";
+      const deleteIcon = document.createElement("i");
+      deleteIcon.className = "ri-delete-bin-line";
+      deleteIcon.setAttribute("aria-hidden", "true");
+      const deleteLabel = document.createElement("span");
+      deleteLabel.textContent = "Delete from chat";
+      deleteButton.append(deleteIcon, deleteLabel);
       deleteButton.addEventListener("click", () =>
         deleteMediaMessage(message, deleteButton),
       );
-      bubble.appendChild(deleteButton);
+      attachment.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        closeMediaActionMenus();
+        positionMediaActionMenu(menu, event.clientX, event.clientY);
+        deleteButton.focus({ preventScroll: true });
+      });
+      actions.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !menu.hidden) {
+          menu.hidden = true;
+          attachment.focus({ preventScroll: true });
+        }
+      });
+      menu.appendChild(deleteButton);
+      actions.appendChild(menu);
+      attachment.appendChild(actions);
     }
+    bubble.appendChild(attachment);
   } else {
     bubble.textContent = message.message;
   }
@@ -1449,7 +1484,81 @@ passwordForm.addEventListener("submit", async (event) => {
 });
 
 messageInput.addEventListener("input", resizeInput);
-mediaButton.addEventListener("click", () => mediaInput.click());
+mediaButton.addEventListener("click", () => {
+  attachmentMenu.hidden = !attachmentMenu.hidden;
+  mediaButton.setAttribute("aria-expanded", String(!attachmentMenu.hidden));
+});
+attachmentMenu.addEventListener("click", (event) => {
+  const choice = event.target.closest("[data-media-kind]");
+  if (!choice) return;
+
+  const acceptByKind = {
+    image: "image/*",
+    video: "video/*",
+    file: "*/*",
+  };
+  mediaInput.accept = acceptByKind[choice.dataset.mediaKind];
+  attachmentMenu.hidden = true;
+  mediaButton.setAttribute("aria-expanded", "false");
+  mediaInput.click();
+});
+const closeMediaActionMenus = () => {
+  for (const actions of document.querySelectorAll(".media-actions")) {
+    const menu = actions.querySelector(".media-actions__menu");
+    if (menu.hidden) continue;
+    menu.hidden = true;
+  }
+};
+const positionMediaActionMenu = (menu, x, y) => {
+  const areaRect = messageArea.getBoundingClientRect();
+  const padding = 8;
+  const gap = 5;
+
+  menu.hidden = false;
+  menu.style.maxHeight = `${Math.max(0, areaRect.height - padding * 2 - 12)}px`;
+  menu.style.maxWidth = `${Math.max(0, areaRect.width - padding * 2)}px`;
+  const menuRect = menu.getBoundingClientRect();
+  const spaceBelow = areaRect.bottom - y - gap - padding;
+  const spaceAbove = y - areaRect.top - gap - padding;
+
+  let top;
+  if (menuRect.height <= spaceBelow) {
+    top = y + gap;
+  } else if (menuRect.height <= spaceAbove) {
+    top = y - menuRect.height - gap;
+  } else if (spaceBelow >= spaceAbove) {
+    top = y + gap;
+  } else {
+    top = y - menuRect.height - gap;
+  }
+
+  const minTop = areaRect.top + padding;
+  const maxTop = Math.max(
+    minTop,
+    areaRect.bottom - padding - menuRect.height,
+  );
+  const maxLeft = Math.max(
+    areaRect.left + padding,
+    areaRect.right - padding - menuRect.width,
+  );
+  menu.style.top = `${Math.min(Math.max(top, minTop), maxTop)}px`;
+  menu.style.left = `${Math.min(
+    Math.max(x, areaRect.left + padding),
+    maxLeft,
+  )}px`;
+};
+document.addEventListener("click", (event) => {
+  if (
+    !attachmentMenu.hidden &&
+    !attachmentMenu.contains(event.target) &&
+    !mediaButton.contains(event.target)
+  ) {
+    attachmentMenu.hidden = true;
+    mediaButton.setAttribute("aria-expanded", "false");
+  }
+  if (!event.target.closest(".media-actions")) closeMediaActionMenus();
+});
+messageArea.addEventListener("scroll", closeMediaActionMenus, { passive: true });
 mediaInput.addEventListener("change", async () => {
   const [file] = mediaInput.files || [];
   mediaInput.value = "";
@@ -1478,9 +1587,23 @@ mediaInput.addEventListener("change", async () => {
 
   mediaButton.disabled = true;
   sendButton.disabled = true;
+  mediaUploadProgress.hidden = false;
+  mediaUploadStatus.textContent = `Uploading ${file.name}…`;
+  mediaUploadBar.value = 0;
   showError("");
   try {
-    const response = await axios.post("/api/media", formData, requestConfig);
+    const response = await axios.post("/api/media", formData, {
+      ...requestConfig,
+      onUploadProgress: ({ loaded, total }) => {
+        if (!total) return;
+        const progress = Math.round((loaded / total) * 100);
+        mediaUploadBar.value = progress;
+        mediaUploadStatus.textContent =
+          progress >= 100
+            ? "Upload complete. Sending to chat…"
+            : `Uploading ${file.name} (${progress}%)`;
+      },
+    });
     const message = response.data.data;
     if (message.groupId !== undefined) {
       handleIncomingGroupMessage(message);
@@ -1490,7 +1613,9 @@ mediaInput.addEventListener("change", async () => {
     messageInput.value = "";
     resizeInput();
     messageInput.focus();
+    mediaUploadProgress.hidden = true;
   } catch (error) {
+    mediaUploadProgress.hidden = true;
     handleError(error);
   } finally {
     mediaButton.disabled = false;

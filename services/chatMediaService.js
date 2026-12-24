@@ -36,7 +36,7 @@ const getS3Client = () => {
     if (!region) {
       throw new Error("AWS_REGION is not configured");
     }
-    s3Client = new S3Client({ region });
+    s3Client = new S3Client({ region, maxAttempts: 4 });
   }
   return s3Client;
 };
