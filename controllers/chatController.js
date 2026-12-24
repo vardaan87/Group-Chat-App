@@ -4,13 +4,14 @@ import {
   ChatMessageError,
   createGroupMessage,
 } from "../services/chatMessageService.js";
+import { serializeMediaContent } from "../services/chatMediaService.js";
 
-const serializeMessage = (record, userId) => ({
+const serializeMessage = async (record, userId) => ({
   id: record.id,
   conversationId: null,
   userId: record.userId,
   senderName: record.sender?.name,
-  message: record.message,
+  ...(await serializeMediaContent(record.message)),
   createdAt: record.createdAt,
   isMine: record.userId === userId,
 });
@@ -28,7 +29,11 @@ const listMessages = async (req, res) => {
 
     return res.json({
       success: true,
-      data: records.reverse().map((record) => serializeMessage(record, req.user.id)),
+      data: await Promise.all(
+        records
+          .reverse()
+          .map((record) => serializeMessage(record, req.user.id)),
+      ),
     });
   } catch (error) {
     console.error("Unable to load chat messages:", error);

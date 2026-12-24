@@ -10,6 +10,7 @@ import {
   ChatMessageError,
   createDirectMessage as persistDirectMessage,
 } from "../services/chatMessageService.js";
+import { serializeMediaContent } from "../services/chatMediaService.js";
 
 const GROUP_CONVERSATION_KEY = "group";
 const conversationIncludes = [
@@ -270,17 +271,17 @@ const listDirectMessages = async (req, res) => {
 
     return res.json({
       success: true,
-      data: records
-        .reverse()
-        .map((record) => ({
+      data: await Promise.all(
+        records.reverse().map(async (record) => ({
           id: record.id,
           conversationId: record.conversationId,
           userId: record.userId,
           senderName: record.sender?.name,
-          message: record.message,
+          ...(await serializeMediaContent(record.message)),
           createdAt: record.createdAt,
           isMine: record.userId === req.user.id,
         })),
+      ),
     });
   } catch (error) {
     console.error("Unable to load direct messages:", error);

@@ -1099,6 +1099,51 @@ kbd {
   box-shadow: 0 5px 12px rgba(118, 103, 232, 0.15);
 }
 
+.bubble--media {
+  display: grid;
+  gap: 8px;
+  max-width: min(100%, 400px);
+}
+
+.media-caption {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.message-media-image,
+.message-media-video {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 320px;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.message-media-file {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.message-media-delete {
+  justify-self: start;
+  padding: 2px 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.message-media-delete:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .reaction {
   display: flex;
   align-items: center;

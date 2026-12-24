@@ -25,6 +25,11 @@ import {
 } from "../controllers/profileController.js";
 import authenticateToken from "../middlewares/authenticateToken.js";
 import { addGroupMembers, createGroup, createGroupMessage, deleteGroup, leaveGroup, listGroupMembers, listGroupMessages, listGroups, removeGroupMember } from "../controllers/groupController.js";
+import {
+  deleteMediaMessage,
+  receiveMedia,
+  uploadMedia,
+} from "../controllers/mediaController.js";
 
 const router = express.Router();
 
@@ -64,5 +69,7 @@ router.get("/groups/:groupId/members", authenticateToken, listGroupMembers);
 router.delete("/groups/:groupId/members/:userId", authenticateToken, removeGroupMember);
 router.get("/groups/:groupId/messages", authenticateToken, listGroupMessages);
 router.post("/groups/:groupId/messages", authenticateToken, createGroupMessage);
+router.post("/media", authenticateToken, receiveMedia, uploadMedia);
+router.delete("/media", authenticateToken, deleteMediaMessage);
 
 export default router;

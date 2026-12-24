@@ -4,6 +4,7 @@ import ChatGroup from "../models/chatGroupModel.js";
 import ChatGroupMember from "../models/chatGroupMemberModel.js";
 import ChatGroupMessage from "../models/chatGroupMessageModel.js";
 import User from "../models/userModel.js";
+import { serializeMediaContent } from "../services/chatMediaService.js";
 
 const isMember = (groupId, userId) =>
   ChatGroupMember.findOne({ where: { groupId, userId } });
@@ -272,7 +273,18 @@ const listGroupMessages = async (req, res) => {
     const groupId = Number(req.params.groupId);
     if (!Number.isSafeInteger(groupId) || !(await isMember(groupId, req.user.id))) return res.status(404).json({ success: false, message: "Group not found" });
     const records = await ChatGroupMessage.findAll({ where: { groupId }, include: [{ association: "sender", attributes: ["name"] }], order: [["createdAt", "ASC"], ["id", "ASC"]] });
-    return res.json({ success: true, data: records.map((record) => ({ id: record.id, groupId, userId: record.userId, senderName: record.sender?.name, message: record.message, createdAt: record.createdAt, isMine: record.userId === req.user.id })) });
+    const data = await Promise.all(
+      records.map(async (record) => ({
+        id: record.id,
+        groupId,
+        userId: record.userId,
+        senderName: record.sender?.name,
+        ...(await serializeMediaContent(record.message)),
+        createdAt: record.createdAt,
+        isMine: record.userId === req.user.id,
+      })),
+    );
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Unable to load group messages:", error);
     return res.status(500).json({ success: false, message: "Unable to load group messages" });

@@ -4,6 +4,8 @@ const messageForm = document.querySelector("#message-form");
 const messageInput = document.querySelector("#message-input");
 const messageError = document.querySelector("#composer-error");
 const sendButton = messageForm.querySelector('button[type="submit"]');
+const mediaButton = document.querySelector("#media-button");
+const mediaInput = document.querySelector("#media-input");
 const emojiButton = document.querySelector("#emoji-button");
 const emojiPicker = document.querySelector("#emoji-picker");
 const emojiPickerElement = emojiPicker.querySelector("emoji-picker");
@@ -98,6 +100,7 @@ const unreadConversationKeys = new Set();
 let unreadStateVersion = 0;
 let chatSocket;
 let currentUserId;
+let latestGroupMessageId = null;
 let hasAuthenticatedChatSocket = false;
 let pendingEmail = "";
 let appNoticeTimer;
@@ -300,7 +303,67 @@ const makeMessageRow = (message) => {
   } else {
     bubble.classList.add("bubble--incoming");
   }
-  bubble.textContent = message.message;
+  if (message.media) {
+    bubble.classList.add("bubble--media");
+    if (message.message) {
+      const caption = document.createElement("p");
+      caption.className = "media-caption";
+      caption.textContent = message.message;
+      bubble.appendChild(caption);
+    }
+
+    if (message.media.contentType.startsWith("image/")) {
+      const link = document.createElement("a");
+      link.href = message.media.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", `Open ${message.media.name}`);
+      const image = document.createElement("img");
+      image.className = "message-media-image";
+      image.src = message.media.url;
+      image.alt = message.media.name;
+      image.loading = "lazy";
+      image.decoding = "async";
+      link.appendChild(image);
+      bubble.appendChild(link);
+    } else if (message.media.contentType.startsWith("video/")) {
+      const video = document.createElement("video");
+      video.className = "message-media-video";
+      video.controls = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", message.media.name);
+      const source = document.createElement("source");
+      source.src = message.media.url;
+      source.type = message.media.contentType;
+      video.appendChild(source);
+      bubble.appendChild(video);
+    } else {
+      const link = document.createElement("a");
+      link.className = "message-media-file";
+      link.href = message.media.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = message.media.name;
+      bubble.appendChild(link);
+    }
+
+    if (isMine) {
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "message-media-delete";
+      deleteButton.type = "button";
+      deleteButton.setAttribute(
+        "aria-label",
+        `Remove ${message.media.name} from chat`,
+      );
+      deleteButton.textContent = "Remove from chat";
+      deleteButton.addEventListener("click", () =>
+        deleteMediaMessage(message, deleteButton),
+      );
+      bubble.appendChild(deleteButton);
+    }
+  } else {
+    bubble.textContent = message.message;
+  }
 
   content.appendChild(details);
   content.appendChild(bubble);
@@ -419,7 +482,10 @@ const renderGroups = () => {
       const sender = group.lastMessage.isMine
         ? "You"
         : group.lastMessage.senderName || "Group member";
-      subtitle.textContent = `${sender}: ${group.lastMessage.message}`;
+      const previewText = group.lastMessage.media
+        ? `Attachment: ${group.lastMessage.media.name}`
+        : group.lastMessage.message;
+      subtitle.textContent = `${sender}: ${previewText}`;
     } else {
       subtitle.textContent = "Group chat";
     }
@@ -458,6 +524,9 @@ const loadGroups = async () => {
 
 const updateLatestPreview = (message) => {
   const conversationId = message.conversationId ?? null;
+  if (conversationId === null && message.groupId === undefined) {
+    latestGroupMessageId = message.id;
+  }
   const previewLink =
     conversationId === null
       ? groupChatLink
@@ -477,7 +546,10 @@ const updateLatestPreview = (message) => {
     const sender = message.isMine
       ? "You"
       : message.senderName || "Group member";
-    preview.textContent = sender + ": " + message.message;
+    const previewText = message.media
+      ? `Attachment: ${message.media.name}`
+      : message.message;
+    preview.textContent = sender + ": " + previewText;
   }
 
   if (previewTime) {
@@ -547,7 +619,10 @@ const displayMessages = () => {
     messageList.appendChild(messageParts.row);
   }
 
-  updateLatestPreview(messages[messages.length - 1]);
+  const latestMessage = messages[messages.length - 1];
+  if (latestMessage.groupId === undefined) {
+    updateLatestPreview(latestMessage);
+  }
 };
 
 const mergeMessages = (incomingMessages) => {
@@ -584,6 +659,35 @@ const handleError = (error, target = messageError) => {
     target.textContent = error.message;
   } else {
     target.textContent = "Unable to connect to the chat server.";
+  }
+};
+
+const deleteMediaMessage = async (message, button) => {
+  if (
+    !window.confirm(
+      "Remove this attachment from chat history? The file will remain in S3.",
+    )
+  ) {
+    return;
+  }
+
+  const payload = { messageId: message.id };
+  if (message.groupId !== undefined) {
+    payload.groupId = message.groupId;
+  } else if (message.conversationId !== null) {
+    payload.conversationId = message.conversationId;
+  }
+
+  button.disabled = true;
+  try {
+    const response = await axios.delete("/api/media", {
+      ...requestConfig,
+      data: payload,
+    });
+    removeDeletedMediaMessage(response.data.data);
+  } catch (error) {
+    handleError(error);
+    button.disabled = false;
   }
 };
 
@@ -1018,6 +1122,7 @@ const handleIncomingSocketMessage = (incomingMessage) => {
 
   if (
     hasActiveConversation &&
+    activeGroupId === null &&
     message.conversationId === activeConversationId
   ) {
     mergeMessages([message]);
@@ -1031,24 +1136,70 @@ const handleIncomingSocketMessage = (incomingMessage) => {
 
 const handleIncomingGroupMessage = (incomingMessage) => {
   const message = { ...incomingMessage, isMine: incomingMessage.userId === currentUserId };
-  const group = groups.find((item) => item.id === message.groupId);
+  const groupId = Number(message.groupId);
+  const group = groups.find(
+    (item) => Number(item.id) === groupId,
+  );
   if (group) {
     group.lastMessage = message;
     group.updatedAt = message.createdAt;
-    if (activeGroupId === message.groupId) {
-      unreadGroupIds.delete(message.groupId);
-    } else if (!message.isMine) {
-      unreadGroupIds.add(message.groupId);
-      showAppNotice(
-        `New message in ${group.name} from ${
-          message.senderName || "a group member"
-        }`,
-      );
-    }
-    renderGroups();
   }
-  if (activeGroupId === message.groupId) {
+
+  if (Number(activeGroupId) === groupId) {
+    unreadGroupIds.delete(groupId);
     mergeMessages([message]);
+  } else if (!message.isMine) {
+    unreadGroupIds.add(groupId);
+    showAppNotice(
+      `New message in ${group?.name || "a group"} from ${
+        message.senderName || "a group member"
+      }`,
+    );
+  }
+  renderGroups();
+};
+
+const removeDeletedMediaMessage = (deletedMessage) => {
+  const messageId = Number(deletedMessage.id);
+  const groupId = deletedMessage.groupId;
+  const conversationId = deletedMessage.conversationId ?? null;
+  const isActiveTarget =
+    hasActiveConversation &&
+    (groupId !== undefined
+      ? Number(activeGroupId) === Number(groupId)
+      : activeGroupId === null && activeConversationId === conversationId);
+
+  if (isActiveTarget) {
+    messages = messages.filter((message) => Number(message.id) !== messageId);
+    displayMessages();
+  }
+
+  if (groupId !== undefined) {
+    const group = groups.find((item) => Number(item.id) === Number(groupId));
+    if (Number(group?.lastMessage?.id) === messageId) {
+      group.lastMessage = null;
+      group.updatedAt = group.createdAt;
+      renderGroups();
+    }
+    return;
+  }
+
+  if (conversationId === null) {
+    if (latestGroupMessageId === messageId) {
+      latestGroupMessageId = null;
+      groupChatLink.querySelector(".chat-preview__message").textContent =
+        "Group conversation";
+      groupChatLink.querySelector("time").textContent = "";
+    }
+    return;
+  }
+
+  const conversation = conversations.find(
+    (item) => Number(item.id) === Number(conversationId),
+  );
+  if (Number(conversation?.lastMessage?.id) === messageId) {
+    conversation.lastMessage = null;
+    renderConversations();
   }
 };
 
@@ -1085,6 +1236,8 @@ const connectChatSocket = () => {
   chatSocket.on("chat:message", handleIncomingSocketMessage);
   chatSocket.on("new_message", handleIncomingSocketMessage);
   chatSocket.on("group:message", handleIncomingGroupMessage);
+  chatSocket.on("chat:message:deleted", removeDeletedMediaMessage);
+  chatSocket.on("group:message:deleted", removeDeletedMediaMessage);
   chatSocket.on("group:added", (group) => {
     upsertGroup(group);
     chatSocket.emit("group:join", { groupId: group.id }, (result) => {
@@ -1296,6 +1449,54 @@ passwordForm.addEventListener("submit", async (event) => {
 });
 
 messageInput.addEventListener("input", resizeInput);
+mediaButton.addEventListener("click", () => mediaInput.click());
+mediaInput.addEventListener("change", async () => {
+  const [file] = mediaInput.files || [];
+  mediaInput.value = "";
+  if (!file) return;
+  if (file.size > 25 * 1024 * 1024) {
+    showError("Files must be 25 MB or smaller");
+    return;
+  }
+  if (messageInput.value.trim().length > 1200) {
+    showError("Media captions must be 1200 characters or fewer");
+    return;
+  }
+  if (!hasActiveConversation) {
+    showError("Open a chat before sending an attachment");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  if (activeGroupId !== null) {
+    formData.append("groupId", String(activeGroupId));
+  } else if (activeConversationId !== null) {
+    formData.append("conversationId", String(activeConversationId));
+  }
+  formData.append("caption", messageInput.value.trim());
+
+  mediaButton.disabled = true;
+  sendButton.disabled = true;
+  showError("");
+  try {
+    const response = await axios.post("/api/media", formData, requestConfig);
+    const message = response.data.data;
+    if (message.groupId !== undefined) {
+      handleIncomingGroupMessage(message);
+    } else {
+      handleIncomingSocketMessage(message);
+    }
+    messageInput.value = "";
+    resizeInput();
+    messageInput.focus();
+  } catch (error) {
+    handleError(error);
+  } finally {
+    mediaButton.disabled = false;
+    sendButton.disabled = false;
+  }
+});
 
 emojiButton.addEventListener("click", () => {
   const isOpening = emojiPicker.hidden;
